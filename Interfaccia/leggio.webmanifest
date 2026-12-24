@@ -1,0 +1,10 @@
+{
+  "name": "Leggio",
+  "short_name": "Leggio",
+  "lang": "it",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171b1a",
+  "theme_color": "#171b1a",
+  "icons": [{ "src": "icona.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -1,0 +1,156 @@
+# Using Leggio, step by step
+
+[Back to the README](../README.md)
+
+- [Your first page](#your-first-page)
+- [Reading](#reading)
+- [Working on a passage](#working-on-a-passage)
+- [Adding to your notes](#adding-to-your-notes)
+- [Reviewing before an exam](#reviewing-before-an-exam)
+- [Folders and Home](#folders-and-home)
+- [Comparing papers](#comparing-papers)
+- [Tablet and phone](#tablet-and-phone)
+- [Taking your work elsewhere](#taking-your-work-elsewhere)
+- [Settings](#settings)
+
+The answers in these pictures were written by Claude. The notes are made up, and the papers are public ones about retrieval-augmented generation.
+
+## Your first page
+
+![The window the first time you open Leggio](images/en/start.jpg)
+
+1. In Notion, open the page of your course. Choose `···` → **Export**, format **Markdown & CSV**, with **Include subpages** on.
+2. Drag the zip into the window. PDFs, Word files and [the other formats](../README.md#bring-your-notes-in) work the same way.
+3. No notes at hand? Press **Try a sample page**.
+
+If you change the page in Notion, export it and drag it in again. Your highlights and notes stay where they were.
+
+## Reading
+
+![Notes in two columns with highlights](images/en/reading.jpg)
+
+- The three buttons at the top right choose one scrolling column, or two or three to page through with `→`, `←` or space.
+- The bar at the bottom is a map of the page. The dots are your notes. Click anywhere on it to go there.
+- The time left adapts to your pace. If it makes you anxious, click it and it disappears.
+- Leggio reopens on the line you were reading. ⌘D sets a bookmark as well.
+
+## Working on a passage
+
+Select some text and a bar appears.
+
+![The bar that appears on selected text](images/en/select.jpg)
+
+**Translate** works offline. **More accurate** asks Claude instead, and **Keep as a note** saves the translation next to the text.
+
+![A sentence translated into Italian](images/en/translate.jpg)
+
+**Explain** opens the margin and Claude explains that passage, starting from what your page says. Then you can go on: **Simpler**, **An example**, **A drawing**, **Exam question**, or your own question in the field at the bottom.
+
+![An explanation in the margin, in the dark theme](images/en/explain.jpg)
+
+At the top of the margin, **All** lists every note on the page and **Take me to the text** brings you to the right spot. **This spot** shows only the note for what you are reading.
+
+## Adding to your notes
+
+Move the mouse over a paragraph, or tap it on a tablet. The pencil changes it, and the buttons below add something after it.
+
+![The pencil and the buttons around a paragraph](images/en/paragraph.jpg)
+
+You can write by hand on the left, or tell Claude what you need in the field below. The right side shows how it will look. Nothing reaches your notes until you press **Put in my notes**.
+
+![A worked example that Claude proposes to add](images/en/add.jpg)
+
+Drawings work the same way. Say what should be in the picture, then ask for changes until it is right.
+
+![A tree diagram drawn by Claude](images/en/draw.jpg)
+
+The drawing goes below the paragraph and follows the page in every export.
+
+![The drawing inside the notes](images/en/drawing.jpg)
+
+### Broken formulas
+
+Formulas that can't be displayed turn red. Click **Fix with Claude**, check the result and press **Use this one**. You can also correct the LaTeX by hand.
+
+![A broken formula, repaired](images/en/formula.jpg)
+
+## Reviewing before an exam
+
+Press **Review** at the top, or ⌘3. Claude reads the whole page and writes a sheet with what to remember. The small arrow after each point takes you to where your notes say it.
+
+![The review sheet](images/en/review.jpg)
+
+You can make it shorter or more complete, add exam questions, or say what to change. The sheet is saved with the page. If your notes change, Leggio tells you that it is out of date.
+
+## Folders and Home
+
+The house at the top, or ⇧⌘H, takes you to Home, with your folders and the pages you are halfway through.
+
+![Home](images/en/home.jpg)
+
+**New folder** asks for a name and where to put it. To move something, drag it in the sidebar or use its `···` menu.
+
+![Creating a folder](images/en/folder.jpg)
+
+## Comparing papers
+
+### 1. Collect them
+
+Open a folder and press **Add a paper**. Type some words, or paste DOIs and links, even ten at once.
+
+![Searching for papers](images/en/search.jpg)
+
+**Add** downloads the open PDF. **Add the record** means there isn't one: you get the title, authors and abstract, and you can attach the PDF later with **Add the PDF**. You can also drag in PDFs you already have.
+
+### 2. Fill in the table
+
+Choose **Comparison** at the top right, pick what to compare and press **Set up the table**. Claude reads every paper in full, two at a time.
+
+![The comparison table](images/en/comparison.jpg)
+
+To ask all the papers something else, write it in the field at the bottom: it becomes a new column. You can correct any cell by hand.
+
+### 3. Check the answers
+
+Click a page number. The PDF opens on the sentence the answer comes from.
+
+![The source sentence highlighted in the PDF](images/en/source.jpg)
+
+If Leggio can't find the sentence in the PDF, the cell says **to check**. A sentence that exists doesn't prove that the answer is right, so read it before you cite it.
+
+### 4. Write the synthesis
+
+**Synthesis** says what the papers agree on, where they differ and what is missing, with a page number for its claims.
+
+![The synthesis](images/en/synthesis.jpg)
+
+**Turn it into a page** adds the table and the references. From there you can edit it and export it to Word. The folder also exports a `.bib` file and the table as `.csv`.
+
+## Tablet and phone
+
+![The same notes on a tablet](images/en/tablet.jpg)
+
+1. On the Mac press ⇧⌘T and turn the switch on.
+2. Scan the QR code with the tablet. It opens in the browser, with nothing to install.
+3. Use your finger to scroll. Hold on a word to select it, or use a pen to highlight directly.
+
+Whatever you do on one side shows up on the other. The Mac has to stay on, with Leggio open and on the same network. [More about access and security](../README.md#from-a-tablet).
+
+<p>
+  <img src="images/en/phone.jpg" width="270" alt="Notes on a phone">
+  <img src="images/en/phone-note.jpg" width="270" alt="An explanation on a phone">
+</p>
+
+## Taking your work elsewhere
+
+Press ⇧⌘E. You can export a page, a folder or the whole library, with your notes, without them, or only the notes.
+
+![The export window](images/en/export.jpg)
+
+**Anki** turns each note into a card. A **Leggio** file moves everything to another Mac, or to a classmate.
+
+## Settings
+
+Press ⌘, to choose the language, the look, the translation languages and the Claude model, or to connect your account.
+
+![Settings](images/en/settings.jpg)
