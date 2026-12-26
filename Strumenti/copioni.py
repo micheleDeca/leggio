@@ -71,6 +71,12 @@ def chiedi(it, en):
     return f"const c = document.querySelector('#scrivi .a-claude input, #scrivi form input'); c.value = {di(it, en)}; c.form.requestSubmit(); " + SCRITTO
 
 
+
+def domanda(it, en):
+    """Nella nota aperta, a destra."""
+    return f"{{ const c = document.querySelector('#chiedi textarea'); c.value = {di(it, en)}; c.form.requestSubmit(); await pausa(600); await finche(() => !Leggio.segni.occupato()); await pausa(500); }} "
+
+
 gruppi = {
     'inizio': [
         ('start', AIUTI + "tema('chiaro'); await pausa(400);"),
@@ -84,6 +90,12 @@ gruppi = {
         ('explain', """Leggio.bolla.chiudi(); getSelection().removeAllRanges(); Leggio.segni.vista('una'); await vai('If all the edges', 70);
             scegli('The first time it reaches a node, it has found the shortest way there.'); Leggio.bolla.azioni.spiega(); await pausa(500); await finche(() => !Leggio.segni.occupato()); await pausa(500);""", FINESTRA, '1160x720'),
         ('export', "Leggio.esporta.apri(); await pausa(400);", FINESTRA, '1000x620'),
+    ],
+    'margine': [
+        (None, PREPARA + "await apri('Shortest'); await pausa(500); Leggio.segni.vista('una'); await vai('It takes', 60); scegli('a path with more edges can be cheaper than a direct one'); Leggio.bolla.azioni.spiega(); await pausa(500); await finche(() => !Leggio.segni.occupato());" + domanda('Fammi vedere con un disegno piccolo: tre nodi, l’arco diretto costa 10, la strada con due archi costa 5', 'Show me with a small drawing: three nodes, the direct edge costs 10, the path with two edges costs 5')),
+        ('propose', domanda('Metti il disegno nei miei appunti, sotto l’avviso', 'Put the drawing in my notes, below the warning') + "document.querySelector('#schede').scrollTop = 1e6; await pausa(400);", FINESTRA, '1160x760'),
+        ('proposed', "[...document.querySelectorAll('.proposta .primario')].at(-1).click(); await finche(() => document.querySelector('#testo .disegnato img')?.naturalWidth); await pausa(1200); await vai('With different weights', 40); document.querySelector('#schede').scrollTop = 1e6; await pausa(400);", FINESTRA, '1160x760'),
+        ('context', "comando('contesto'); await pausa(400);", FINESTRA, '1160x760'),
     ],
     'scrivere': [
         (None, PREPARA),

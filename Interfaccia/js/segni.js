@@ -3,7 +3,8 @@
 // Un segno è {id, ancora, pagina, colore, nota, dialogo, nelTesto, creato} e, se lì c'è una formula aggiustata, {formula, grande}.
 // `ripasso` è 'titolo' o 'frase' se quel punto non deve mancare nel ripasso.
 // `ancora` è null per le note e le domande sull'intera pagina; `pagina` è il numero della slide nei PDF;
-// `nota` è null finché non se ne scrive una; `dialogo` è l'elenco [{ruolo: 'tu' | 'claude', testo}].
+// `nota` è null finché non se ne scrive una; `dialogo` è l'elenco [{ruolo: 'tu' | 'claude', testo}]. Una risposta che propone
+// di cambiare gli appunti ha anche `posti` e `fatte` (vedi proposte.js).
 import { $, el, icona, avvisa, chiama, idNuovo } from './ponte.js';
 import { app, salvaSegni, salvaPreferenze, impronta, foglio, inPagine } from './stato.js';
 import { t } from './lingua.js';
@@ -12,6 +13,9 @@ import { rendi, formula } from './testo.js';
 import { modo, disponi, disegnaPunti, vaiA, bloccoDi, primoInVista } from './lettore.js';
 import { manda, domanda, pronto } from './claude.js';
 import { modifica } from './scrivi.js';
+import { testoDi, haProposte, postiCitati, spezza } from './proposte.js';
+import { risposta, viva } from './metti.js';
+import * as contesto from './contesto.js';
 import { notaInMarkdown } from './esporta.js';
 import * as slide from './slide.js';
 
@@ -112,7 +116,7 @@ function innesta(s) {
   const corpo = el('div.corpo');
   if (s.nota) corpo.append(...rendi(s.nota));
   s.dialogo.forEach((d, i) => {
-    if (d.ruolo === 'claude') corpo.append(...rendi(d.testo));
+    if (d.ruolo === 'claude') corpo.append(...rendi(testoDi(d)));
     else if (i > 0) corpo.append(el('p', {}, el('strong', {}, d.testo)));
   });
   const blocco = el('div', { class: `innesto${s.dialogo.length ? '' : ' di-nota'}`, 'data-di': s.id },
@@ -277,18 +281,18 @@ export function margine(aperto) {
 
 // ── Claude ──────────────────────────────────────────────────
 
-/** Di una slide basta lei. In un paper una frase si capisce da quelle vicine, e una domanda senza frase riguarda tutto. */
-async function attorno(n, frase) {
-  if (!inPagine(app.pagina)) return slide.testo(n);
-  const da = frase ? Math.max(1, n - 1) : 1, a = frase ? Math.min(slide.quante(), n + 1) : slide.quante();
-  const testi = await Promise.all(Array.from({ length: a - da + 1 }, async (_, i) => `[p. ${da + i}]\n${await slide.testo(da + i)}`));
+/** Il testo di una slide o di una pagina di un PDF, con quelle vicine che si è scelto di far leggere. */
+async function attorno(n, misura) {
+  const [da, a] = contesto.pagine(n, slide.quante(), misura), nome = inPagine(app.pagina) ? 'p.' : 'slide';
+  if (da === a && nome === 'slide') return slide.testo(n);
+  const testi = await Promise.all(Array.from({ length: a - da + 1 }, async (_, i) => `[${nome} ${da + i}]\n${await slide.testo(da + i)}`));
   return testi.join('\n\n').slice(0, 200000);
 }
 
 async function dove(s) {
   if (app.pagina.tipo === 'pdf') {
     const n = s.pagina ?? slide.inVista();
-    return { passaggio: s.ancora?.testo, numeroSlide: n, testoSlide: await attorno(n, s.ancora), figure: [await slide.immagine(n)].filter(Boolean) };
+    return { passaggio: s.ancora?.testo, numeroSlide: n, testoSlide: await attorno(n, contesto.misura(s)), figure: [await slide.immagine(n)].filter(Boolean) };
   }
   const p = posti.get(s.id);
   if (!p) return { blocco: primoInVista(), passaggio: s.ancora?.testo };
@@ -296,6 +300,30 @@ async function dove(s) {
   const figure = mappa(T).pezzi.filter(x => x.atomo && x.nodo.matches('img') && x.ini >= p.ini && x.fine <= p.fine).map(x => x.nodo);
   const passaggio = leggibile(T, p.ini, p.fine).replaceAll('[figura]', '').trim();
   return { blocco, passaggio, figure };
+}
+
+/** L'ultimo blocco degli appunti di cui parla una nota, se c'è. */
+export const ultimoPezzo = s => { const n = posti.get(s.id) && [...nodi(s.id)].at(-1), b = n && bloccoDi(n); return contesto.conRighe(b) ? b : null; };
+const bloccoAttivo = s => s && posti.get(s.id) && nodi(s.id)[0] ? bloccoDi(nodi(s.id)[0]) : primoInVista();
+
+/**
+ * Gli appunti sono cambiati partendo da una nota (o si è annullato, con `si` falso), e la pagina si è riaperta. La conversazione resta
+ * davanti; le proposte `quali` della risposta `j` risultano accettate; se il pezzo di cui parlava è stato riscritto, lo segue.
+ */
+export function dopoModifica(id, { si, primo, j, quali = [], ancora }) {
+  const s = segno(id), d = s?.dialogo[j];
+  if (!s) return;
+  if (d) {
+    const fatte = new Set(d.fatte);
+    quali.forEach(i => si ? fatte.add(i) : fatte.delete(i));
+    if (fatte.size) d.fatte = [...fatte].sort((a, b) => a - b); else delete d.fatte;
+  }
+  if (!si) { if (ancora) s.ancora = ancora; } else if (persa(s) && primo) {
+    const suoi = mappa(T).pezzi.filter(p => primo.contains(p.nodo));
+    if (suoi.length) s.ancora = daPosti(T, suoi[0].ini, suoi.at(-1).fine);
+  }
+  attivo = id;
+  cambiato(s, s.nelTesto);
 }
 
 export const occupato = () => [...inCorso.values()].some(v => !v.errore);
@@ -317,16 +345,16 @@ export async function chiediSu(s, testo = SPIEGA) {
     clearTimeout(disegno);
     disegno = 0;
     const r = $('#schede').querySelector(`[data-id="${s.id}"] .risposta.viva`);
-    if (r) { r.replaceChildren(...rendi(stato.testo)); r.nextElementSibling?.matches('.attesa') && r.nextElementSibling.classList.toggle('muta', !!stato.testo); segui(); }
+    if (r) { r.replaceChildren(...viva(stato.testo)); r.nextElementSibling?.matches('.attesa') && r.nextElementSibling.classList.toggle('muta', !!stato.testo); segui(); }
   };
   try {
-    const { sistema, contenuto } = await domanda(await dove(s), s.dialogo, s.nota);
+    const { sistema, contenuto, segnali } = await domanda(await dove(s), s.dialogo, s.nota, contesto.misura(s));
     stato.ferma = manda({ sistema, contenuto,
       pezzo: t => { stato.testo += t; disegno ||= setTimeout(aggiorna, 70); },
       fine: errore => {
         clearTimeout(disegno);
         if (!segni.includes(s)) return;
-        if (stato.testo) { s.dialogo.push({ ruolo: 'claude', testo: stato.testo }); inCorso.delete(s.id); }
+        if (stato.testo) { s.dialogo.push({ ruolo: 'claude', testo: stato.testo, ...(haProposte(stato.testo) ? { posti: postiCitati(stato.testo, segnali) } : {}) }); inCorso.delete(s.id); }
         else if (errore) stato.errore = errore;
         else { s.dialogo.pop(); inCorso.delete(s.id); }
         // La risposta può arrivare quando si sta già leggendo un'altra pagina.
@@ -381,6 +409,7 @@ export function schede() {
   chiede.placeholder = invito;
   chiede.setAttribute('aria-label', invito);
   $('#chiedi [data-comando=notaPagina]').hidden = !!questa;
+  contesto.segnala(questa, () => bloccoAttivo(questa));
 }
 
 // ── Le due viste: tutte le note, o solo quella di questo punto ──
@@ -426,7 +455,9 @@ const vaiAlTesto = s => (s.ancora ? !persa(s) : s.pagina) && el('button.pillola.
 export function chiedi(testo) {
   const s = app.preferenze.vista === 'una' && segno(attivo);
   if (s && inCorso.has(s.id) && !inCorso.get(s.id).errore) { avvisa(t('Claude sta ancora rispondendo. Aspetta, oppure premi Ferma.')); return false; }
-  chiediSu(s || nuovo(app.pagina.tipo === 'pdf' ? { pagina: slide.inVista() } : {}), testo);
+  const su = s || nuovo(app.pagina.tipo === 'pdf' ? { pagina: slide.inVista() } : {});
+  if (!s) contesto.passa(su);
+  chiediSu(su, testo);
   return true;
 }
 
@@ -507,11 +538,11 @@ function citazione(s) {
 
 /** Nella vista con tutte le note: di che punto si parla, come comincia, e dove andare. */
 function riassunto(s) {
-  const risposta = s.dialogo.find(d => d.ruolo === 'claude')?.testo, vivo = inCorso.get(s.id);
+  const prima = s.dialogo.find(d => d.ruolo === 'claude'), detto = prima && (spezza(prima.testo).find(p => !p.tipo)?.testo ?? testoDi(prima)), vivo = inCorso.get(s.id);
   const inizio = (testo, ic) => el('div.anteprima', {}, icona(ic), el('div', {}, rendi(testo)[0] ?? ''));
   return el('div', { class: ['scheda', attivo === s.id && 'attiva', s.dialogo.length && 'con-claude'].filter(Boolean).join(' '), 'data-id': s.id },
     el('div.tocca', { onclick: () => { if (getSelection().isCollapsed) apriSola(s); } },
-      citazione(s), s.nota?.trim() && inizio(s.nota, 'nota'), risposta && inizio(risposta, 'claude'),
+      citazione(s), s.nota?.trim() && inizio(s.nota, 'nota'), detto && inizio(detto, 'claude'),
       vivo && (vivo.errore ? el('p.guasto', {}, vivo.errore) : el('p.attesa', {}, icona('claude'), t('Claude sta scrivendo')))),
     el('div.azioni', {}, vaiAlTesto(s), el('button.pillola', { onclick: () => apriSola(s) }, t('Apri')),
       el('span.spinta', {}, el('button.icona', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: () => elimina(s) }, icona('cestino')))));
@@ -520,7 +551,7 @@ function riassunto(s) {
 /** Una nota sola, per intero. Le domande si scrivono nel campo in fondo. */
 function scheda(s) {
   const vivo = inCorso.get(s.id), parla = s.dialogo.length > 0;
-  const dialogo = s.dialogo.flatMap((d, i) => d.ruolo === 'claude' ? [el('div.risposta', {}, ...rendi(d.testo))]
+  const dialogo = s.dialogo.flatMap((d, i) => d.ruolo === 'claude' ? risposta(s, i)
     : i === 0 && eSpiega(d.testo) ? [] : [el('p.domanda', {}, d.testo)]);
 
   const azioni = el('div.azioni');
@@ -533,10 +564,10 @@ function scheda(s) {
     }
     if (s.nota === null) azioni.append(el('button.pillola', { onclick: () => { s.nota = ''; mostra(s, true); } }, icona('nota'), t('Nota')));
     const fine = el('span.spinta');
-    if (s.ancora && (s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: s.nelTesto ? t('Togli dal testo') : t('Metti nel testo, sotto questo punto'), 'aria-pressed': s.nelTesto,
-      onclick: () => { s.nelTesto = !s.nelTesto; cambiato(s, true); const n = nodi(s.id)[0]; if (n) vaiA(n); } }, icona('inserisci')));
-    if ((s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: t('Scrivi negli appunti'), 'aria-label': t('Scrivi negli appunti'),
-      onclick: () => modifica({ blocco: nodi(s.id)[0] && bloccoDi([...nodi(s.id)].at(-1)), sotto: true, testo: s.dialogo.findLast(d => d.ruolo === 'claude')?.testo ?? s.nota }) }, icona('modifica')));
+    if (s.ancora && (s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: s.nelTesto ? t('Togli dal testo') : t('Mostra la spiegazione nel testo'), 'aria-pressed': s.nelTesto,
+      onclick: () => { s.nelTesto = !s.nelTesto; cambiato(s, true); const n = nodi(s.id)[0]; if (n) vaiA(n); } }, icona('cita')));
+    if ((s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: t('Correggi, poi metti negli appunti'), 'aria-label': t('Correggi, poi metti negli appunti'),
+      onclick: () => modifica({ blocco: nodi(s.id)[0] && bloccoDi([...nodi(s.id)].at(-1)), sotto: true, testo: (d => d ? testoDi(d) : s.nota)(s.dialogo.findLast(d => d.ruolo === 'claude')) }) }, icona('modifica')));
     if (s.nota || parla) fine.append(el('button.icona', { title: t('Copia'), onclick: () => { chiama('copia', { testo: inMarkdown(s) }); avvisa(t('Copiato')); } }, icona('copia')));
     fine.append(el('button.icona', { title: t('Elimina'), onclick: () => elimina(s) }, icona('cestino')));
     azioni.append(fine);
@@ -545,7 +576,7 @@ function scheda(s) {
   return el('div', { class: ['scheda sola', parla && 'con-claude'].filter(Boolean).join(' '), 'data-id': s.id },
     citazione(s), persa(s) && el('p.divisore', {}, t('Questo testo non c’è più nella pagina aggiornata.')), vaiAlTesto(s),
     s.nota !== null && campoNota(s), ...dialogo,
-    vivo && !vivo.errore && [el('div.risposta.viva', {}, ...rendi(vivo.testo)), el('p.attesa', {}, icona('claude'), t('Claude sta scrivendo'))],
+    vivo && !vivo.errore && [el('div.risposta.viva', {}, ...viva(vivo.testo)), el('p.attesa', {}, icona('claude'), t('Claude sta scrivendo'))],
     vivo?.errore && el('p.guasto', {}, vivo.errore),
     azioni);
 }

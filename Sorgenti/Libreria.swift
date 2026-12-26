@@ -749,9 +749,13 @@ final class Libreria {
         guard let id = n["id"] as? String, id.range(of: "^[A-Za-z0-9-]{4,64}$", options: .regularExpression) != nil else { return nil }
         var p: [String: Any] = ["id": id, "nota": n["nota"] as? String ?? NSNull(), "nelTesto": n["nelTesto"] as? Bool ?? false, "creato": n["creato"] as? String ?? ""]
         p["colore"] = (n["colore"] as? String).flatMap { ["giallo", "verde", "rosa", "azzurro"].contains($0) ? $0 : nil } ?? NSNull()
-        p["dialogo"] = (n["dialogo"] as? [[String: Any]] ?? []).compactMap { d -> [String: String]? in
+        p["dialogo"] = (n["dialogo"] as? [[String: Any]] ?? []).compactMap { d -> [String: Any]? in
             guard let r = d["ruolo"] as? String, ["tu", "claude"].contains(r), let t = d["testo"] as? String else { return nil }
-            return ["ruolo": r, "testo": t]
+            var pulita: [String: Any] = ["ruolo": r, "testo": t]
+            // Le modifiche agli appunti proposte in quella risposta: dove andavano, e quali sono state accettate.
+            if let posti = d["posti"] as? [String: String] { pulita["posti"] = posti.filter { Int($0.key) != nil } }
+            if let fatte = d["fatte"] as? [Int] { pulita["fatte"] = fatte }
+            return pulita
         }
         p["ancora"] = NSNull()
         if let a = n["ancora"] as? [String: Any], let i = a["ini"] as? Int, let f = a["fine"] as? Int, let t = a["testo"] as? String {

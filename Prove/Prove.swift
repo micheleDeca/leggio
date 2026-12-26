@@ -71,6 +71,7 @@ struct Prove {
                     indirizzi()
                     try await tablet()
                 }
+                if gruppo == nil || gruppo == "chat" { try await chat() }
                 if gruppo == nil || gruppo == "novita" {
                     try lingue()
                     try formati()
@@ -257,6 +258,7 @@ struct Prove {
           echo '{"type":"result","is_error":true,"result":"Claude AI usage limit reached"}'
           exit 1
         fi
+        if [ -f '\(cartella.path)/risposta' ]; then cat '\(cartella.path)/risposta'; exit 0; fi   # decisa dalla prova
         case "$*" in *"Sistemi le formule"*)
           printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"$\\\\frac{1}{N-1}$"}}}' '{"type":"result","is_error":false,"result":""}'
           exit 0;;
@@ -359,7 +361,7 @@ struct Prove {
         let argomenti = (try? String(contentsOf: finto.appendingPathComponent("argomenti"), encoding: .utf8)) ?? ""
         vero(argomenti.contains("--tools\n\n") && argomenti.contains("--no-session-persistence"), "Claude parte senza strumenti e senza lasciare sessioni")
         uguale(await numero("document.querySelectorAll('.scheda .risposta strong, .scheda .risposta .katex').length >= 2"), 1, "la risposta è impaginata")
-        _ = await js("document.querySelector('.scheda.con-claude [title^=\"Metti nel testo\"]').click()")
+        _ = await js("document.querySelector('.scheda.con-claude [title^=\"Mostra la spiegazione\"]').click()")
         uguale(await numero("document.querySelectorAll('#testo .innesto').length"), 1, "la spiegazione entra nel testo")
 
         // Il margine: tutte le note, oppure solo quella di un punto
@@ -618,7 +620,8 @@ struct Prove {
         vero(!(try lib.note(prima)).contains { $0["colore"] as? String == "azzurro" }, "a server spento sul Mac non arriva niente")
         await accendi(porta)
         await aspetta(ponte.vista, "document.querySelector('mark.c-azzurro')?.textContent === 'The second paragraph'", "quando il Mac torna le note arrivano da sole")
-        uguale(await js(vista, "return localStorage.getItem('leggio-da-salvare')") as? String, "{}", "sul tablet non resta niente in sospeso")
+        // Il Mac ha la nota un attimo prima che al tablet arrivi la conferma.
+        await aspetta(vista, "localStorage.getItem('leggio-da-salvare') === '{}'", "sul tablet non resta niente in sospeso")
 
         // Troppi tentativi, e il codice cambiato
         var ultimo = 0

@@ -9,6 +9,7 @@ Open your Notion pages, PDFs and Word files full screen. Highlight them, ask abo
 **What you can do**
 
 - [Work on any sentence](#work-on-any-sentence): highlight, note, translate, explain, ask
+- [Change your notes from the conversation](#change-your-notes-from-the-conversation)
 - [Get a review sheet](#get-a-review-sheet) with the points you can't miss
 - [Add text and drawings](#add-text-and-drawings) to your notes with Claude
 - [Fix broken formulas](#fix-broken-formulas)
@@ -23,6 +24,14 @@ Open your Notion pages, PDFs and Word files full screen. Highlight them, ask abo
 Select it and choose what to do. Translation works offline. **Explain** and **Ask** open a conversation in the margin that stays attached to that sentence, so you find it again when you come back.
 
 ![The bar on a selected sentence, with its translation](docs/images/en/translate.jpg)
+
+## Change your notes from the conversation
+
+Tell Claude what to do with your notes: "put this drawing below the warning", "rewrite this paragraph", "move it further down". It shows you the change, and nothing happens until you accept it.
+
+![Claude proposing to add its drawing to the notes](docs/images/en/propose.jpg)
+
+You can also drag an answer or a drawing from the margin straight into the text, and choose how much of the page Claude reads: one section, a few, or all of it.
 
 ## Get a review sheet
 
@@ -99,7 +108,7 @@ Reading, notes, translation, import and export work without Claude. For the rest
 ## Your data
 
 - Everything stays on your Mac, in `~/Library/Application Support/Leggio`, as plain Markdown and JSON files. There is no Leggio account and no tracking.
-- What you ask Claude goes to Anthropic through Claude Code: the passage you picked and the part of the page around it, or the whole page if you ask about the whole page. It runs without tools, so it can't open files or change anything on your Mac. One switch in Settings turns it off.
+- What you ask Claude goes to Anthropic through Claude Code: the passage you picked and as much of the page as you choose, by default its section, or the whole page if you ask about the whole page. It runs without tools, so it can't open files or change anything on your Mac. One switch in Settings turns it off.
 - Adding papers uses the internet only when you ask. Your search words, or the title or DOI of a PDF, go to OpenAlex, Crossref, doi.org, arXiv or Zenodo, and the PDF is downloaded from the site that hosts it.
 - Leggio never writes to Notion.
 

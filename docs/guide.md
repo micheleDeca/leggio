@@ -53,6 +53,31 @@ Select some text and a bar appears.
 
 At the top of the margin, **All** lists every note on the page and **Take me to the text** brings you to the right spot. **This spot** shows only the note for what you are reading.
 
+### From the margin to your notes
+
+Ask Claude to change your notes, in your own words: "put the drawing in my notes, below the warning", "rewrite this paragraph", "move this to the end of the section". It answers with a card that says what changes and where. Nothing touches your notes until you press the green button.
+
+![Claude proposing to add its drawing to the notes](images/en/propose.jpg)
+
+- **I'll pick where** lets you click another spot.
+- **How it is now** compares a rewritten paragraph with the one you have.
+- When there are several changes, **Accept all** makes them together.
+- **Undo** puts everything back, and the card can be accepted again.
+
+![The drawing, now in the notes](images/en/proposed.jpg)
+
+You don't have to ask. Under every answer, **Put in my notes** lets you click the spot where it should go. With a mouse you can also drag the button, or the drawing itself, into the text.
+
+### How much Claude reads
+
+When you ask about a sentence, Claude gets the sentence, your note, the conversation so far and the section the sentence is in. The **Reads** button at the bottom of the margin changes that: one or two sections before and after, the whole page, or the sections you tick. It shows how long each choice is, because more text uses more of your plan.
+
+![Choosing how much of the page Claude reads](images/en/context.jpg)
+
+The choice stays for your next questions. Sections ticked by hand count only for that note. If Claude needs a part it can't see, it says so and a button lets it read the whole page. In a PDF or a slide deck you choose by page or slide instead of by section. The same setting is in **Settings → Claude**.
+
+### Make room
+
 If the margin feels tight, drag its left edge. A double click puts it back. The **Aa** button next to **This spot** changes the size and font of the notes, without touching the page.
 
 ## Adding to your notes

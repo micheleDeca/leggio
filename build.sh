@@ -34,9 +34,9 @@ APP_JOB=$!
 ICON_JOB=$!
 # Anche le prove con -O: devono girare sullo stesso codice che si installa.
 "${SWIFT[@]}" -O Sorgenti/{Lingua,Convertitore,Fusione,Portachiavi,Esporta,Fonti,Libreria,Claude,Traduttore,Ponte,Server,Finestra}.swift Prove/*.swift -o "$BUILD/prove"
-# Quattro gruppi di prove insieme: l'app sul Mac, l'accesso dal tablet, cartelle e paper, e tutto il resto.
+# Cinque gruppi di prove insieme: l'app sul Mac, l'accesso dal tablet, cartelle e paper, le modifiche proposte da Claude, e tutto il resto.
 PROVE=()
-for g in app tablet paper novita; do "$BUILD/prove" $g & PROVE+=($!); done
+for g in app tablet paper chat novita; do "$BUILD/prove" $g & PROVE+=($!); done
 RIUSCITE=1
 for p in "${PROVE[@]}"; do wait "$p" || RIUSCITE=0; done
 if [ $RIUSCITE = 0 ]; then

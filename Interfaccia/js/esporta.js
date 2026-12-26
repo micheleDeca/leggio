@@ -7,6 +7,7 @@ import { impagina, rendi, formula } from './testo.js';
 import { finito, haDisegni, sostituisci } from './disegno.js';
 import { mappa, ritrova, avvolgi, leggibile } from './ancora.js';
 import { muto, eSpiega } from './segni.js';
+import { testoDi } from './proposte.js';
 import { documentoWord } from './word.js';
 import { componi, pulito } from './ripasso.js';
 
@@ -119,7 +120,7 @@ function prepara(p) {
 function riquadro(s, cita) {
   const b = el('div', { class: `innesto${s.dialogo.length ? '' : ' di-nota'}` }, el('p.capo', {}, s.dialogo.length ? t('Spiegazione') : t('Nota')), cita && el('p.cita', {}, cita));
   if (s.nota?.trim()) b.append(...rendi(s.nota));
-  s.dialogo.forEach((x, i) => { if (x.ruolo === 'claude') b.append(...rendi(x.testo)); else if (i || !eSpiega(x.testo)) b.append(el('p', {}, el('strong', {}, x.testo))); });
+  s.dialogo.forEach((x, i) => { if (x.ruolo === 'claude') b.append(...rendi(testoDi(x))); else if (i || !eSpiega(x.testo)) b.append(el('p', {}, el('strong', {}, x.testo))); });
   return b;
 }
 const citazione = s => (s.pagina ? `Slide ${s.pagina}${s.ancora ? ': ' : ''}` : '') + (s.ancora && s.ancora.testo !== '\uFFFC' ? `«${s.ancora.testo.replaceAll('\uFFFC', '…').trim()}»` : '');
@@ -223,7 +224,7 @@ function fuoriDisegni(testo, file) {
 /** Una nota in Markdown, con sopra il passaggio a cui si riferisce. In `file` finiscono i suoi disegni. */
 export function notaInMarkdown(s, passaggio, file) {
   const cita = passaggio ?? (s.ancora && s.ancora.testo !== '\uFFFC' ? s.ancora.testo.replaceAll('\uFFFC', '…') : '');
-  return [cita && `> ${cita.replace(/\n/g, '\n> ')}`, s.pagina && !cita && `**Slide ${s.pagina}**`, s.nota?.trim(), ...s.dialogo.map((d, i) => d.ruolo === 'claude' ? fuoriDisegni(d.testo, file) : i || !eSpiega(d.testo) ? `**${d.testo}**` : '')].filter(Boolean).join('\n\n');
+  return [cita && `> ${cita.replace(/\n/g, '\n> ')}`, s.pagina && !cita && `**Slide ${s.pagina}**`, s.nota?.trim(), ...s.dialogo.map((d, i) => d.ruolo === 'claude' ? fuoriDisegni(testoDi(d), file) : i || !eSpiega(d.testo) ? `**${d.testo}**` : '')].filter(Boolean).join('\n\n');
 }
 
 function noteInMarkdown(p, file) {
@@ -286,7 +287,7 @@ function anki(pagine) {
     return p.segni.filter(s => !muto(s) && scritte(s)).sort(ordine(posti)).map(s => {
       const passaggio = posti.has(s.id) ? leggibile(d, posti.get(s.id).ini, posti.get(s.id).fine) : citazione(s), domande = s.dialogo.filter((x, i) => x.ruolo === 'tu' && !eSpiega(x.testo)).map(x => x.testo);
       const davanti = [passaggio.replace('[figura]', '').trim(), ...domande].filter(Boolean).join('\n\n') || p.titolo.trim();
-      const dietro = [s.nota?.trim(), ...s.dialogo.filter(x => x.ruolo === 'claude').map(x => x.testo)].filter(Boolean).join('\n\n');
+      const dietro = [s.nota?.trim(), ...s.dialogo.filter(x => x.ruolo === 'claude').map(testoDi)].filter(Boolean).join('\n\n');
       return [inHTML(davanti), inHTML(dietro), `Leggio ${p.titolo.trim().replace(/\s+/g, '-')}`].join('\t');
     });
   });

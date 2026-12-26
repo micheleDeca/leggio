@@ -20,11 +20,13 @@ import * as confronto from './confronto.js';
 import * as tempo from './tempo.js';
 import * as margine from './margine.js';
 import * as scegli from './scegli.js';
+import * as metti from './metti.js';
+import * as contesto from './contesto.js';
 import { quandoManca, pronto } from './claude.js';
 import { colDito } from './tocco.js';
 
 const T = $('#testo'), P = app.preferenze;
-window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine, scegli };
+window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine, scegli, metti, contesto };
 const stretto = matchMedia('(max-width: 900px)');
 addEventListener('error', e => chiama('errore', { testo: `${e.message} ${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', e => chiama('errore', { testo: String(e.reason?.stack ?? e.reason) }).catch(() => {}));
@@ -58,6 +60,8 @@ export async function apri(id, indietro, avvio) {
   aspetto();
   app.segni = pagina.segni;
   fotografa(pagina);
+  metti.spegni();
+  contesto.chiudi();
   if (cambiata) { ripasso.chiudi(); scegli.spegni(); }
   ripasso.segnala();
   P.ultima = id;
@@ -104,6 +108,7 @@ async function apriCartella(id) {
   app.segni = [];
   ripasso.chiudi();
   scegli.spegni();
+  metti.spegni();
   if (stretto.matches && P.barra) P.barra = false;
   P.ultima = id;
   T.replaceChildren();
@@ -122,6 +127,7 @@ async function apriCartella(id) {
 function vuoto() {
   cartelle.nascondi();
   scegli.spegni();
+  metti.spegni();
   aspetto();
   app.pagina = null;
   app.segni = [];
@@ -255,7 +261,8 @@ const comandi = {
   aggiungiPaper: () => { if (paper.aperto()) return paper.chiudi(); libero(); paper.apri(); },
   ripasso: () => { if (ripasso.aperto()) return ripasso.chiudi(); if (!app.pagina || !app.haClaude && !app.pagina.ripasso) return; libero(); ripasso.apri(); },
   esporta: () => sulTablet || (esporta.aperto() ? esporta.chiudi() : (libero(), esporta.apri())),
-  scegliRipasso: () => { libero(); if (stretto.matches) libera(); scegli.accendi(); },
+  scegliRipasso: () => { libero(); if (stretto.matches) libera(); metti.spegni(); scegli.accendi(); },
+  contesto: () => contesto.apri(),
   esportaRipasso: () => { libero(); esporta.apri('ripasso'); },
   copiaSicurezza: () => esporta.esporta({ cosa: 'tutto', note: true, formato: 'leggio' }).catch(e => avvisa(e.message)),
   stampa: () => esporta.stampa(),
@@ -350,6 +357,7 @@ document.addEventListener('mousedown', e => {
   if (!e.target.closest('#bolla')) bolla.chiudi();
   if (!e.target.closest('#aspetto, [data-comando=aspetto]')) $('#aspetto').hidden = true;
   if (margine.aperto() && !e.target.closest('#aspetto-note, [data-comando=aspettoNote]')) margine.chiudi();
+  if (contesto.aperto() && !e.target.closest('#contesto, [data-comando=contesto]')) contesto.chiudi();
   if (T.contains(e.target)) cerca.pulisci();
   if (e.target.closest('#cima') && !e.target.closest('button') && e.button === 0) chiama(e.detail === 2 ? 'ingrandisciFinestra' : 'trascinaFinestra');
 });
@@ -362,7 +370,9 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (coperto) return coperto[1]();
     if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); return; }
+    if (metti.acceso()) return metti.spegni();
     if (scegli.acceso()) return scegli.spegni();
+    if (contesto.aperto()) return contesto.chiudi();
     $('#aspetto').hidden = true;
     margine.chiudi();
     cartelle.chiudiMenu();
@@ -448,6 +458,8 @@ function indietro() {
   else if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); }
   else if (!$('#aspetto').hidden) $('#aspetto').hidden = true;
   else if (margine.aperto()) margine.chiudi();
+  else if (contesto.aperto()) contesto.chiudi();
+  else if (metti.acceso()) metti.spegni();
   else if (scegli.acceso()) scegli.spegni();
   else if (stretto.matches && (P.barra || P.margine)) libera();
   else {
@@ -466,6 +478,7 @@ if (sulTablet) {
 new ResizeObserver(() => { if (app.pagina?.tipo === 'pdf') setTimeout(slide.ridimensiona, 120); }).observe($('#lettore'));
 cerca.quandoApre(apri);
 scrivi.quandoCambia(id => apri(id, true));
+metti.collega(() => { bolla.chiudi(); scegli.spegni(); });
 quandoManca(() => impostazioni.apri('claude'));
 
 /** Quello che dipende dalle Impostazioni. */

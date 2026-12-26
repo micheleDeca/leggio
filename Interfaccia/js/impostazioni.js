@@ -3,6 +3,8 @@ import { $, el, icona, chiama, quando, avvisa, sulTablet } from './ponte.js';
 import { t, lingua, nomeLingua } from './lingua.js';
 import { app, cambiaImpostazioni, salvaPreferenze } from './stato.js';
 import * as tempo from './tempo.js';
+import { MISURE } from './contesto.js';
+import { schede } from './segni.js';
 
 const Q = $('#impostazioni'), I = app.impostazioni, P = app.preferenze;
 let sezione = 'generale', lingue = [], traduzione = null, attesa = 0, suAspetto = () => {}, suCambio = () => {}, fai = () => {};
@@ -156,7 +158,7 @@ function claude() {
       c.chiave ? el('div', {}, bottone(t('Togli la chiave da questo Mac'), async () => { await chiama('claudeChiave', { chiave: '' }); app.claude = null; disegna(); controlla(); }))
         : !sulTablet && (uscire ? conferma() : el('div', {}, bottone(aConsumo ? t('Scollega e usa l’abbonamento') : t('Scollega'), () => { uscire = 'chiedi'; disegna(); })))))
     : null;
-  if (sulTablet) return [stato ?? el('p', {}, t('Claude non è collegato. Si collega dal Mac, in Leggio → Impostazioni → Claude.')), rigaModello(disegna), rigaRisposte()];
+  if (sulTablet) return [stato ?? el('p', {}, t('Claude non è collegato. Si collega dal Mac, in Leggio → Impostazioni → Claude.')), rigaModello(disegna), rigaRisposte(), rigaContesto()];
 
   const passo = (n, titolo, ...dentro) => el('div.passo-claude', {}, el('b', {}, n), el('div', {}, el('strong', {}, titolo), ...dentro));
   const accedi = !c || c.dentro ? null : [
@@ -174,9 +176,11 @@ function claude() {
     riga(t('Usa Claude'), interruttore(acceso, v => cambia({ claude: v }), t('Usa Claude')), t('Spento, Leggio non mostra più i tasti di Claude e non gli manda niente.')),
     ...(!acceso ? [] : [stato, accedi, rigaModello(disegna),
       el('p.nota-sezione', {}, t('Opus spiega meglio. Sonnet e Haiku consumano meno il limite del tuo piano.')), rigaRisposte(),
-      el('p.nota-sezione', {}, t('A Claude arrivano solo il passaggio scelto e la parte di appunti intorno, quando glielo chiedi. Non può aprire file né cambiare niente sul Mac.'))]),
+      rigaContesto(),
+      el('p.nota-sezione', {}, t('A Claude arrivano solo il passaggio scelto e questa parte degli appunti, quando glielo chiedi. Può proporre di cambiarli, ma decidi sempre tu con un tasto. Non può aprire file né toccare altro sul Mac.'))]),
   ].flat();
 }
+const rigaContesto = () => riga(t('Con una frase legge anche'), menu(MISURE(), P.contesto ?? 'sezione', v => { P.contesto = v; salvaPreferenze(); schede(); }, t('Con una frase legge anche')), t('Si cambia anche dal tasto «Legge», in fondo alle note.'));
 const rigaRisposte = () => riga(t('Risponde in'), menu([['app', t('Lingua dell’app ({0})', nomeLingua(lingua))], ...['it', 'en', 'fr', 'de', 'es', 'pt'].map(c => [c, maiuscola(nomeLingua(c))])], I.risposte, v => cambia({ risposte: v }), t('Risponde in')));
 
 /** L'accesso è uno solo per tutto il Mac: prima di uscire lo si dice. */

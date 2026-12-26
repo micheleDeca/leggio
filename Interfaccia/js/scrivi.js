@@ -5,7 +5,8 @@ import { t } from './lingua.js';
 import { app, trova } from './stato.js';
 import { impagina } from './testo.js';
 import { bloccoDi, primoInVista, vaiA } from './lettore.js';
-import { manda, pronto, contestoDi, linguaRisposte, figura } from './claude.js';
+import { manda, pronto, linguaRisposte, figura } from './claude.js';
+import { righe, conRighe, tratto, contestoDi } from './contesto.js';
 import { leggibile } from './ancora.js';
 import { COME_DISEGNARE, nomeNuovo, pulisci, finito, vivo, didascalia, inDati, haDisegni, sostituisci } from './disegno.js';
 import { occupato } from './segni.js';
@@ -29,19 +30,8 @@ export function lascia() {
 }
 S.addEventListener('mousedown', e => { if (e.target === S) lascia(); });
 
-const righe = md => md.replace(/\r\n?/g, '\n').split('\n');
-const conRighe = b => b?.dataset?.da !== undefined;
 /** I blocchi che vengono dagli appunti, non le spiegazioni inserite fra uno e l'altro. */
-const appunti = () => [...T.children].filter(conRighe);
-
-/** Il pezzo di Markdown di uno o più blocchi vicini: {da, a}, senza le righe vuote intorno. */
-function tratto(primo, ultimo = primo) {
-  const r = righe(app.pagina.md);
-  let da = +primo.dataset.da, a = +ultimo.dataset.a;
-  while (a > da + 1 && !r[a - 1].trim()) a--;
-  while (da < a - 1 && !r[da].trim()) da++;
-  return { da, a };
-}
+export const appunti = () => [...T.children].filter(conRighe);
 
 /**
  * Apre l'editor sul testo selezionato, su un blocco, o su quello che si sta leggendo. Con `disegno` si parte dal disegno,
@@ -73,20 +63,89 @@ export function modifica({ blocco, sotto = false, testo = '', disegno = false, a
   apri(tratto(primo, ultimo), { sotto, testo, disegno, aClaude, punto, ultimo });
 }
 
-const fineTitolo = () => { const r = righe(app.pagina.md), i = r.findIndex(x => x.trim()); return i >= 0 && r[i].startsWith('# ') ? i + 1 : 0; };
+export const fineTitolo = () => { const r = righe(app.pagina.md), i = r.findIndex(x => x.trim()); return i >= 0 && r[i].startsWith('# ') ? i + 1 : 0; };
 
-/** Scrive il testo nuovo della pagina, con i disegni che porta con sé, e la riapre dov'era. */
-async function scrivi(nuovo, frase, disegni = []) {
+/** Scrive il testo nuovo della pagina, con i disegni che porta con sé, e la riapre dov'era. `poi(si)` quando è fatto, e di nuovo se si annulla. */
+async function scrivi(nuovo, frase, disegni = [], poi = () => {}) {
   const pagina = app.pagina, prima = pagina.md;
   if (nuovo === prima) return true;
   try { app.indice = await chiama('modifica', { id: pagina.id, testo: nuovo, prima, disegni }); } catch (e) { avvisa(e.message); return false; }
   await ricarica(pagina.id);
+  poi(true);
   avvisa(frase, { nome: t('Annulla'), fai: async () => {
     if (app.pagina?.id !== pagina.id) return avvisa(t('Per annullare torna prima sulla pagina che hai cambiato.'));
     if (app.pagina.md !== nuovo) return avvisa(t('Nel frattempo la pagina è cambiata ancora: non si può annullare.'));
-    await scrivi(prima, t('Rimesso com’era'));
+    scrivi(prima, t('Rimesso com’era'), [], si => poi(!si));
   } });
   return true;
+}
+
+/** Mette delle righe al posto di quelle da `da` ad `a`, con uno spazio prima e uno dopo. Dà le righe nuove e dove sono finite. */
+function innesta(r, da, a, testo) {
+  const nuove = testo ? testo.split('\n') : [], prima = r.slice(0, da), dopo = r.slice(a), vuota = x => !x?.trim();
+  if (nuove.length && !vuota(prima.at(-1))) prima.push('');
+  if (nuove.length && dopo.length && !vuota(dopo[0])) nuove.push('');
+  if (!nuove.length && prima.length && vuota(prima.at(-1))) while (dopo.length && vuota(dopo[0])) dopo.shift();
+  return { righe: [...prima, ...nuove, ...dopo], dove: [prima.length, prima.length + nuove.length] };
+}
+
+/** Porta in vista le righe appena scritte. */
+function mostraRighe([da, a]) {
+  const b = appunti().find(b => +b.dataset.da >= da && +b.dataset.da < a);
+  if (b) { vaiA(b); b.classList.add('lampo'); }
+  return b;
+}
+
+/** Una risposta di Claude pronta per gli appunti: i disegni diventano file, e nel testo resta la riga che li mostra. */
+function daRisposta(testo) {
+  const disegni = [];
+  const md = sostituisci(testo, (codice, _, intero) => {
+    const d = intero && finito(codice);
+    if (!d) return '\n\n';
+    const nome = nomeNuovo();
+    disegni.push({ nome, testo: d.codice });
+    return `\n\n![${d.didascalia}](${nome})\n\n`;
+  }).replace(/\n{3,}/g, '\n\n').trim();
+  return { disegni, testo: md };
+}
+
+const pronte = new Map();
+/** Come verrà un testo negli appunti: i nodi già impaginati. */
+export function anteprima(testo) {
+  let fatta = pronte.get(testo);
+  if (!fatta) {
+    // Misurare i disegni costa: il margine si ridisegna spesso, sempre con le stesse proposte.
+    pronte.set(testo, fatta = daRisposta(testo));
+    if (pronte.size > 40) pronte.delete(pronte.keys().next().value);
+  }
+  const d = el('article'), legami = { ...app.pagina.legami };
+  for (const x of fatta.disegni) legami[x.nome] = { file: x.nome, dati: inDati(x.testo) };
+  impagina(d, { ...app.pagina, legami, md: `# -\n${fatta.testo}` }, trova);
+  for (const b of d.children) for (const k of ['b', 'sez', 'da', 'a']) delete b.dataset[k];
+  return [...d.childNodes];
+}
+
+/**
+ * Cambia gli appunti in uno o più punti insieme, così si annulla in una volta sola. Ogni cambio è {da, a, testo}: le righe
+ * da `da` ad `a` lasciano il posto a `testo`. `poi(si, blocco)` quando è fatto, con il primo blocco nuovo, e di nuovo se si annulla.
+ */
+export async function cambia(cambi, frase, poi) {
+  if (occupato()) { avvisa(t('Aspetta che Claude finisca di rispondere, poi riprova.')); return false; }
+  let r = righe(app.pagina.md), dove = null;
+  const disegni = [];
+  // Dal fondo: così i numeri delle righe più in alto restano giusti. Nello stesso punto prima si toglie e poi si aggiunge,
+  // e di due aggiunte l'ultima va scritta per prima, perché resti sotto.
+  for (const c of cambi.map((c, i) => ({ ...c, i })).sort((x, y) => y.da - x.da || y.a - x.a || y.i - x.i)) {
+    const pronto = c.testo ? daRisposta(c.testo) : { disegni: [], testo: '' };
+    if (c.testo && !pronto.testo) { avvisa(t('Questo disegno non si può salvare. Chiedine un altro.')); return false; }
+    const lunghe = r.length, fatto = innesta(r, c.da, c.a, pronto.testo);
+    r = fatto.righe;
+    if (dove) dove = dove.map(n => n + r.length - lunghe);
+    if (c.testo || !dove) dove = fatto.dove;
+    disegni.push(...pronto.disegni);
+  }
+  let primo = null;
+  return scrivi(r.join('\n'), frase, disegni, si => { if (si && dove[1] > dove[0]) primo = mostraRighe(dove); poi?.(si, primo); });
 }
 
 function rinomina() {
@@ -192,18 +251,13 @@ function apri({ da, a }, { sotto, testo, disegno: conDisegno, aClaude, punto, ul
   const segno = (nome, titolo, ...cosa) => el('button.icona.segno', { title: titolo, 'aria-label': titolo, onclick: () => intorno(...cosa) }, nome);
 
   async function tieni() {
-    const t0 = mio.value.replace(/\s+$/, ''), nuove = t0 ? t0.split('\n') : [];
-    const prima = r.slice(0, inSotto ? a : da), dopo = r.slice(a), vuota = x => !x?.trim();
-    if (nuove.length && !vuota(prima.at(-1)) && (inSotto || da > 0)) prima.push('');
-    if (nuove.length && dopo.length && !vuota(dopo[0])) nuove.push('');
+    const t0 = mio.value.replace(/\s+$/, ''), nuovo = innesta(r, inSotto ? a : da, a, t0);
     if (app.pagina !== pagina) return avvisa(t('Questa pagina non è più aperta.'));
     salva.disabled = true;
-    const righeNuove = [prima.length, prima.length + nuove.length];
     const suoi = [...new Set(citati(t0))].filter(n => disegni.get(n)?.codice && !disegni.get(n).salvato).map(nome => ({ nome, testo: disegni.get(nome).codice }));
-    if (!await scrivi([...prima, ...nuove, ...dopo].join('\n'), inSotto ? t('Aggiunto agli appunti') : t('Appunti cambiati'), suoi)) return mostra();
+    if (!await scrivi(nuovo.righe.join('\n'), inSotto ? t('Aggiunto agli appunti') : t('Appunti cambiati'), suoi)) return mostra();
     chiudi();
-    const b = appunti().find(b => +b.dataset.da >= righeNuove[0] && +b.dataset.da < righeNuove[1]);
-    if (b) { vaiA(b); b.classList.add('lampo'); }
+    mostraRighe(nuovo.dove);
   }
 
   // Claude
@@ -274,7 +328,7 @@ function apri({ da, a }, { sotto, testo, disegno: conDisegno, aClaude, punto, ul
       if (codice) { const i = new Image(); i.src = inDati(codice); presenti.push({ nome, codice, foto: await figura(i) }); }
     }
     if (fermo || ferma !== questa) return;
-    smetti = proposta({ testo: mio.value, richiesta: richiesta.trim(), sotto: inSotto, disegna, presenti, punto: punto || (ultimo && inSotto ? leggibile(ultimo) : ''), contesto: ultimo ? contestoDi(ultimo) : '', titolo: pagina.titolo.trim() },
+    smetti = proposta({ testo: mio.value, richiesta: richiesta.trim(), sotto: inSotto, disegna, presenti, punto: punto || (ultimo && inSotto ? leggibile(ultimo) : ''), contesto: ultimo ? contestoDi(ultimo, true) : '', titolo: pagina.titolo.trim() },
       pezzo => {
         if (ferma !== questa) return;
         arrivato += pezzo;

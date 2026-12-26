@@ -6,7 +6,8 @@ import { formula, difetto, nuda } from './testo.js';
 import { daNodo } from './ancora.js';
 import { bloccoDi } from './lettore.js';
 import { segno, nuovo, mostra, chiediSu, tieniFormula, rimettiFormula } from './segni.js';
-import { sistemaFormula, contestoDi, pronto } from './claude.js';
+import { sistemaFormula, pronto } from './claude.js';
+import { contestoDi } from './contesto.js';
 import { modifica } from './scrivi.js';
 
 const Z = $('#lente'), T = $('#testo'), M = $('#aggiusta');

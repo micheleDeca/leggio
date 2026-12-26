@@ -88,6 +88,7 @@
       <button class="icona" data-comando="margine" title="Note e spiegazioni (⌘2)" aria-label="Note e spiegazioni"><svg><use href="#i-margine"/></svg><span id="conta"></span></button>
     </div>
     <div id="scegli" role="toolbar" aria-label="Scegli per il ripasso" hidden></div>
+    <div id="metti" role="toolbar" aria-label="Metti negli appunti" hidden></div>
   </header>
 
   <nav id="barra" aria-label="Libreria">
@@ -118,6 +119,7 @@
     </div><button class="icona testo" data-comando="aspettoNote" title="Grandezza e carattere delle note" aria-label="Grandezza e carattere delle note" aria-expanded="false">Aa</button></div>
     <div id="schede"></div>
     <form id="chiedi">
+      <button type="button" class="legge" data-comando="contesto" title="Quanta parte degli appunti legge Claude" aria-expanded="false"><svg><use href="#i-libreria"/></svg><span></span></button>
       <textarea rows="1" placeholder="Chiedi a Claude su questa pagina" aria-label="Domanda per Claude"></textarea>
       <div class="riga">
         <button type="button" class="tenue" data-comando="notaPagina"><svg><use href="#i-nota"/></svg>Scrivi una nota</button>
@@ -139,6 +141,8 @@
 <div id="bolla" hidden></div>
 <div id="aspetto" class="riquadro" hidden></div>
 <div id="aspetto-note" class="riquadro" hidden></div>
+<div id="contesto" class="riquadro" role="dialog" aria-label="Che cosa legge Claude" hidden></div>
+<div id="qui-va" hidden></div>
 <div id="cerca" hidden></div>
 <div id="lente" hidden></div>
 <button id="aggiusta" class="pillola" title="Correggi questa formula" hidden><svg><use href="#i-formula"/></svg>Aggiusta</button>
