@@ -558,7 +558,7 @@ struct Prove {
             await curl("-b", biscotti, "-H", json, "-H", altra ?? origine, "-d", corpo, "\(casa)/ponte")
         }
         vero(await chiede(#"{"azione":"avvio","cliente":"x"}"#).corpo.contains("Città e reti"), "con il codice si leggono gli appunti")
-        for azione in ["rimuovi", "scegliFile", "apriFile", "tablet", "schermoIntero"] {
+        for azione in ["claudeEsci", "rimuovi", "scegliFile", "apriFile", "tablet", "schermoIntero"] {
             uguale(await chiede(#"{"azione":"\#(azione)","cliente":"x","id":"\#(prima)"}"#).stato, 403, "dal tablet non si può: \(azione)")
         }
         vero(lib.pagina(prima) != nil, "la pagina è ancora nella libreria")

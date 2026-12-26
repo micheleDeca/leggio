@@ -18,11 +18,12 @@ import * as cartelle from './cartelle.js';
 import * as paper from './paper.js';
 import * as confronto from './confronto.js';
 import * as tempo from './tempo.js';
+import * as margine from './margine.js';
 import { quandoManca, pronto } from './claude.js';
 import { colDito } from './tocco.js';
 
 const T = $('#testo'), P = app.preferenze;
-window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto };
+window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine };
 const stretto = matchMedia('(max-width: 900px)');
 addEventListener('error', e => chiama('errore', { testo: `${e.message} ${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', e => chiama('errore', { testo: String(e.reason?.stack ?? e.reason) }).catch(() => {}));
@@ -235,6 +236,7 @@ const comandi = {
   indietro: () => lettore.sfoglia(-1),
   piu: () => corpo(P.corpo + 1), meno: () => corpo(P.corpo - 1), normale: () => corpo(17),
   aspetto: () => mostraAspetto(),
+  aspettoNote: () => margine.aspetto(),
   segnalibro: () => app.pagina && posizione.segnalibro(),
   vaiSegnalibro: () => app.pagina && posizione.vaiAlSegnalibro(),
   inizio: () => lettore.estremo(false), fine: () => lettore.estremo(true),
@@ -274,6 +276,7 @@ scuroFuori.addEventListener('change', tema);
 function aspetto() {
   tema();
   document.documentElement.dataset.carattere = P.carattere;
+  margine.applica();
   document.body.classList.toggle('con-barra', P.barra);
   document.body.classList.toggle('con-margine', P.margine && !app.cartella && !app.casa);
   document.body.classList.toggle('in-cartella', !!app.cartella || app.casa);
@@ -342,6 +345,7 @@ confronto.collega(cartelle.disegna, async (id, pagina, passo) => {
 document.addEventListener('mousedown', e => {
   if (!e.target.closest('#bolla')) bolla.chiudi();
   if (!e.target.closest('#aspetto, [data-comando=aspetto]')) $('#aspetto').hidden = true;
+  if (margine.aperto() && !e.target.closest('#aspetto-note, [data-comando=aspettoNote]')) margine.chiudi();
   if (T.contains(e.target)) cerca.pulisci();
   if (e.target.closest('#cima') && !e.target.closest('button') && e.button === 0) chiama(e.detail === 2 ? 'ingrandisciFinestra' : 'trascinaFinestra');
 });
@@ -355,6 +359,7 @@ document.addEventListener('keydown', e => {
     if (coperto) return coperto[1]();
     if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); return; }
     $('#aspetto').hidden = true;
+    margine.chiudi();
     cartelle.chiudiMenu();
     document.activeElement?.blur();
     return cerca.pulisci();
@@ -437,6 +442,7 @@ function indietro() {
   if (coperto) coperto[1]();
   else if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); }
   else if (!$('#aspetto').hidden) $('#aspetto').hidden = true;
+  else if (margine.aperto()) margine.chiudi();
   else if (stretto.matches && (P.barra || P.margine)) libera();
   else {
     let prima;

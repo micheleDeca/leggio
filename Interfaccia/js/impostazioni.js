@@ -124,7 +124,7 @@ function disegna() {
 
 // ── Claude: ognuno con il suo account ───────────────────────
 
-let conChiave = false, comandoInstalla = '';
+let conChiave = false, comandoInstalla = '', uscire = '';   // uscire: '' | 'chiedi' | 'esce'
 
 export async function controlla() {
   const prima = app.claude?.dentro;
@@ -148,11 +148,13 @@ async function nelTerminale(cosa) {
 
 function claude() {
   const c = app.claude, acceso = I.claude !== false;
-  const piano = c?.piano ? maiuscola(c.piano) : '';
+  const piano = c?.piano ? maiuscola(c.piano) : '', aConsumo = c?.metodo === 'chiave' || c?.metodo === 'consumo';
   const stato = !c ? el('div.stato-riga', {}, icona('orologio'), t('Controllo se Claude è collegato…'))
-    : c.dentro ? el('div.stato-riga.bene', {}, icona('fatto'), el('div', {},
-      c.metodo === 'chiave' ? t('Collegato con una chiave API. Le domande si pagano a consumo.') : piano ? t('Collegato con il tuo account, piano {0}.', piano) : t('Collegato.'),
-      c.chiave && el('div', {}, bottone(t('Togli la chiave da questo Mac'), async () => { await chiama('claudeChiave', { chiave: '' }); app.claude = null; disegna(); controlla(); }))))
+    : c.dentro ? el('div', { class: `stato-riga ${aConsumo ? 'consumo' : 'bene'}` }, icona(aConsumo ? 'info' : 'fatto'), el('div', {},
+      c.metodo === 'chiave' ? t('Collegato con una chiave API. Le domande si pagano a consumo.') : aConsumo ? t('Collegato con la Console. Le domande si pagano a consumo, anche se hai un abbonamento.')
+        : piano ? t('Collegato con il tuo abbonamento, piano {0}.', piano) : t('Collegato.'),
+      c.chiave ? el('div', {}, bottone(t('Togli la chiave da questo Mac'), async () => { await chiama('claudeChiave', { chiave: '' }); app.claude = null; disegna(); controlla(); }))
+        : !sulTablet && (uscire ? conferma() : el('div', {}, bottone(aConsumo ? t('Scollega e usa l’abbonamento') : t('Scollega'), () => { uscire = 'chiedi'; disegna(); })))))
     : null;
   if (sulTablet) return [stato ?? el('p', {}, t('Claude non è collegato. Si collega dal Mac, in Leggio → Impostazioni → Claude.')), rigaModello(disegna), rigaRisposte()];
 
@@ -162,8 +164,8 @@ function claude() {
     passo(c.installato ? '✓' : '1', c.installato ? t('Claude Code è installato') : t('Installa Claude Code'),
       !c.installato && el('p', {}, t('Si apre il Terminale ed esegue il comando ufficiale:')), !c.installato && el('code.comando', {}, comandoInstalla),
       !c.installato && el('div.azioni', {}, el('button.primario', { onclick: () => nelTerminale('installa') }, t('Installa')), bottone(t('Leggi la guida'), () => chiama('apriLink', { url: 'https://code.claude.com/docs/en/setup' })))),
-    passo('2', t('Accedi'), el('p', {}, t('Si apre il Terminale e poi il browser, sulla pagina di Anthropic. Serve un piano a pagamento (Pro, Max, Team…) oppure un account della Console.')),
-      c.installato && el('div.azioni', {}, el('button.primario', { onclick: () => nelTerminale('accedi') }, t('Accedi con Claude')), bottone(t('Accedi con la Console'), () => nelTerminale('accediConsole')),
+    passo('2', t('Accedi'), el('p', {}, t('Si apre il Terminale e poi il browser, sulla pagina di Anthropic. Con un abbonamento (Pro, Max, Team…) scegli il primo tasto: con la Console e le chiavi API si paga a parte, a consumo.')),
+      c.installato && el('div.azioni', {}, el('button.primario', { onclick: () => nelTerminale('accedi') }, t('Accedi con l’abbonamento')), bottone(t('Accedi con la Console'), () => nelTerminale('accediConsole')),
         bottone(t('Ho una chiave API'), () => { conChiave = !conChiave; disegna(); }))),
     conChiave && c.installato && campoChiave(),
     attesa > 0 && el('p.attesa', {}, icona('claude'), t('Aspetto che tu finisca nel Terminale…')),
@@ -176,6 +178,22 @@ function claude() {
   ].flat();
 }
 const rigaRisposte = () => riga(t('Risponde in'), menu([['app', t('Lingua dell’app ({0})', nomeLingua(lingua))], ...['it', 'en', 'fr', 'de', 'es', 'pt'].map(c => [c, maiuscola(nomeLingua(c))])], I.risposte, v => cambia({ risposte: v }), t('Risponde in')));
+
+/** L'accesso è uno solo per tutto il Mac: prima di uscire lo si dice. */
+const conferma = () => el('div.conferma', {}, el('p', {}, t('Claude Code esce dall’account su questo Mac, anche nel Terminale. Appunti e note restano. Per fermare solo Leggio basta spegnere «Usa Claude».')),
+  el('div.azioni', {}, el('button.primario', { disabled: uscire === 'esce', onclick: scollega }, uscire === 'esce' ? t('Esco…') : t('Sì, scollega')), bottone(t('Annulla|chiudi'), () => { uscire = ''; disegna(); })));
+
+async function scollega() {
+  uscire = 'esce';
+  disegna();
+  let guasto = '';
+  try { await chiama('claudeEsci'); } catch (e) { guasto = e.message; }
+  uscire = '';
+  try { app.claude = await chiama('claudeStato'); } catch { app.claude = null; }
+  // Una chiave scritta nelle impostazioni di Claude Code o nel Terminale non se ne va uscendo.
+  avvisa(guasto || (app.claude?.dentro ? t('Claude Code è ancora collegato: usa una chiave scritta nelle sue impostazioni.') : t('Claude è scollegato.')));
+  if (aperte()) disegna();
+}
 
 function campoChiave() {
   const campo = el('input', { type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off', spellcheck: 'false', 'aria-label': t('Chiave API') }), guasto = el('p.guasto', { role: 'alert' });

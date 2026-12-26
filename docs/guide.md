@@ -50,6 +50,8 @@ Select some text and a bar appears.
 
 At the top of the margin, **All** lists every note on the page and **Take me to the text** brings you to the right spot. **This spot** shows only the note for what you are reading.
 
+If the margin feels tight, drag its left edge. A double click puts it back. The **Aa** button next to **This spot** changes the size and font of the notes, without touching the page.
+
 ## Adding to your notes
 
 Move the mouse over a paragraph, or tap it on a tablet. The pencil changes it, and the buttons below add something after it.
@@ -152,5 +154,7 @@ Press ⇧⌘E. You can export a page, a folder or the whole library, with your n
 ## Settings
 
 Press ⌘, to choose the language, the look, the translation languages and the Claude model, or to connect your account.
+
+Under **Claude** you can see whether your questions go to your subscription or are billed by use. **Disconnect** signs you out, so you can come back in with another account.
 
 ![Settings](images/en/settings.jpg)

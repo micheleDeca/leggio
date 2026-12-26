@@ -39,9 +39,11 @@ Leggio works without Claude: reading, notes, translation, import and export don'
 If you already use Claude Code, there is nothing to set up. Otherwise **Settings → Claude** walks you through it:
 
 1. **Install.** Terminal opens and runs Anthropic's official installer. You see the command before it runs.
-2. **Sign in.** Terminal opens your browser on Anthropic's page. You need a paid Claude plan or a Console account.
+2. **Sign in.** Terminal opens your browser on Anthropic's page. If you have a paid Claude plan, choose **Sign in with your subscription**.
 
-You can also use an API key. It is stored in the Mac's Keychain and passed only to Claude Code.
+You can also sign in with a Console account or use an API key, but those are billed separately, by use, even if you have a subscription. A key is stored in the Mac's Keychain and passed only to Claude Code.
+
+The same page shows which one you are using. **Disconnect** signs Claude Code out on this Mac, in Terminal too, so you can sign in again with another account.
 
 Leggio never sees your password. Claude receives the passage you picked and the part of the page around it, or the whole page if you ask about the whole page. It runs without tools, so it can't open files or change anything on your Mac. What it writes goes into your notes only after you accept it. One switch in Settings turns it all off.
 
@@ -68,7 +70,7 @@ To update, export and drag again. Highlights and notes stay attached to the text
 
 - **Reading.** One scrolling column, or two or three to page through. The map at the bottom shows sections, notes and the time left. Click the time to hide it: it keeps counting.
 - **Picking up where you left off.** Leggio reopens on the line you were reading, on the Mac or the tablet. ⌘D sets a bookmark.
-- **Notes.** Four highlighters, notes in the margin, and conversations with Claude about a single passage.
+- **Notes.** Four highlighters, notes in the margin, and conversations with Claude about a single passage. Drag the edge of the margin to make it wider. Its **Aa** button changes the size and font of the notes.
 - **Editing.** Move the mouse over a paragraph, or tap it on a tablet: the pencil changes it, and the buttons below add something, by hand or by asking Claude. You can always go back to the original page.
 - **Drawings.** Ask for a picture, a diagram or a chart and Claude draws it below the paragraph. You see it take shape, ask for changes and keep it only if you like it. Drawings are SVG files stored with the page, and they follow it in every export.
 - **Review.** One button and Claude reads the whole page and writes a sheet with what to remember. Every point takes you to where it comes from. If the notes change, Leggio tells you.

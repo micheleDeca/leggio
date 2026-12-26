@@ -229,7 +229,21 @@ extension Prove {
         uguale(await Claude.stato()["metodo"] as? String, "chiave", "con una chiave si usa quella")
         try Portachiavi.scrivi(nil)
         vero(!Portachiavi.piena, "la chiave si toglie")
-        vero(Claude.comando("accedi")?.hasSuffix("auth login") == true && Claude.comando("esci") == nil, "Leggio sa far entrare, e non può far uscire")
+        vero(Claude.comando("accedi")?.hasSuffix("auth login --claudeai") == true && Claude.comando("accediConsole")?.hasSuffix("--console") == true, "si entra con l'abbonamento, o con la Console se la si sceglie")
+
+        // Chi ha un abbonamento ed entra con la Console paga due volte: si deve vedere, e si deve poter uscire.
+        for (risposta, atteso) in [(#"{"loggedIn":true,"authMethod":"api_key"}"#, "consumo"), (#"{"loggedIn":true,"authMethod":"console_profile"}"#, "consumo"), (#"{"loggedIn":true,"authMethod":"nuovo","subscriptionType":"max"}"#, "abbonamento"),
+                                   (#"{"loggedIn":true,"authMethod":"third_party"}"#, "altrove"), (#"{"loggedIn":true}"#, "altro")] {
+            try Data(risposta.utf8).write(to: stato)
+            uguale(await Claude.stato()["metodo"] as? String, atteso, "\(risposta) → \(atteso)")
+        }
+        try Portachiavi.scrivi("sk-ant-api03-abcdefghijklmnopqrstuvwx")
+        try await Claude.esci()
+        vero(try String(contentsOf: c.appendingPathComponent("comandi"), encoding: .utf8).hasSuffix("auth logout\n"), "uscire lo fa Claude Code")
+        vero(Portachiavi.piena, "uscendo la chiave messa in Leggio resta: si toglie a parte")
+        try scrivi(Data("#!/bin/sh\nexit 1\n".utf8), "claude", in: c)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: finto.path)
+        do { try await Claude.esci(); vero(false, "un'uscita non riuscita si dice") } catch { vero(error.localizedDescription.contains("claude auth logout"), "un'uscita non riuscita si dice") }
     }
 
     // MARK: Interfaccia
@@ -298,6 +312,42 @@ extension Prove {
         let ancora = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""
         vero(ancora.contains("<disegno file=") && ancora.contains("\"type\":\"image\""), "per cambiarlo Claude riceve il disegno e come è venuto")
         _ = await js("Leggio.scrivi.chiudi()")
+
+        // La colonna delle note
+        _ = await js("Leggio.segni.margine(true); await pausa(150)")
+        let normale = await testo("document.querySelector('#margine').offsetWidth")
+        uguale(normale, "372", "la colonna delle note parte larga come sempre")
+        let bordo = "document.querySelector('#tira-note')", freccia = "dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))"
+        let dove = await testo("Leggio.lettore.misure().colonna")
+        _ = await js("for (let i = 0; i < 3; i++) \(bordo).\(freccia); await pausa(200)")
+        uguale(await testo("document.querySelector('#margine').offsetWidth + ' ' + document.querySelector('#schede').offsetWidth"), "444 444", "il bordo la allarga, e il contenuto con lei")
+        uguale(await testo("Leggio.lettore.misure().colonna"), dove, "le frecce sul bordo non sfogliano la pagina")
+        _ = await js("for (let i = 0; i < 40; i++) \(bordo).\(freccia); await pausa(200)")
+        uguale(await testo("document.querySelector('#lettore').clientWidth"), "380", "al testo resta sempre il suo posto")
+        _ = await js("document.querySelector('[data-comando=aspettoNote]').click(); await pausa(50); window.riquadro = document.querySelector('#aspetto-note').textContent; document.querySelectorAll('#aspetto-note .passo button')[1].click(); document.querySelectorAll('#aspetto-note .passo button')[1].click(); document.querySelectorAll('#aspetto-note .scelta button')[1].click()")
+        let riquadro = await testo("riquadro")
+        vero(!riquadro.contains("false") && riquadro.contains("14"), "il riquadro Aa delle note dice la grandezza")
+        uguale(await testo("[Leggio.app.preferenze.noteCorpo, Leggio.app.preferenze.noteCarattere, Leggio.app.preferenze.corpo].join()"), "16,serif,17", "grandezza e carattere delle note non toccano quelli del testo")
+        uguale(await testo("Math.round(parseFloat(getComputedStyle(document.querySelector('#chiedi textarea')).fontSize) * 10)"), "154", "il testo delle note cresce")
+        _ = await js("document.querySelector('#aspetto-note .lega').click(); await pausa(200)")
+        uguale(await testo("document.querySelector('#margine').offsetWidth + ' ' + getComputedStyle(document.querySelector('#chiedi textarea')).fontSize"), "372 13.5px", "e si rimettono le misure di partenza")
+        _ = await js("Leggio.margine.chiudi(); Leggio.segni.margine(false)")
+
+        // Scollegare Claude dalle Impostazioni
+        let conto = base.appendingPathComponent("conto")
+        try scrivi(Data("#!/bin/sh\ncase \"$2\" in logout) touch '\(conto.path)/uscito';; *) [ -f '\(conto.path)/uscito' ] && echo '{\"loggedIn\":false}' || echo '{\"loggedIn\":true,\"authMethod\":\"api_key\"}';; esac\n".utf8), "claude", in: conto)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: conto.appendingPathComponent("claude").path)
+        setenv("LEGGIO_PORTACHIAVI", "leggio-prove-\(UUID().uuidString)", 1)
+        setenv("LEGGIO_CLAUDE", conto.appendingPathComponent("claude").path, 1)
+        _ = await js("Leggio.app.claude = null; Leggio.impostazioni.apri('claude')")
+        await aspetta("document.querySelector('.stato-riga.consumo')?.textContent.includes('a consumo')", "le Impostazioni dicono che si paga a consumo")
+        _ = await js("document.querySelector('.stato-riga .pillola').click()")
+        vero(await testo("document.querySelector('.conferma').textContent").contains("anche nel Terminale") && !fm.fileExists(atPath: conto.appendingPathComponent("uscito").path), "prima di uscire si dice che cosa succede")
+        _ = await js("document.querySelector('.conferma .primario').click()")
+        await aspetta("!Leggio.app.claude?.dentro && document.querySelector('.passo-claude .primario')?.textContent === 'Accedi con l’abbonamento'", "scollegato, si può entrare con l'abbonamento")
+        _ = await js("Leggio.impostazioni.chiudi(); Leggio.app.claude = null")
+        unsetenv("LEGGIO_PORTACHIAVI")
+        setenv("LEGGIO_CLAUDE", finto.appendingPathComponent("claude").path, 1)
 
         // Segnalibro, stima, ripresa
         _ = await js("Leggio.lettore.vaiA([...document.querySelectorAll('#testo h2')].find(h => h.textContent.includes('codice')), { forza: true, subito: true }); await pausa(500); document.querySelector('[data-comando=segnalibro]').click(); await pausa(100)")

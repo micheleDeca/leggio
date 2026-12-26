@@ -221,6 +221,10 @@ final class Ponte: NSObject, Ascoltatore, WKScriptMessageHandlerWithReply, WKNav
             Task { rispondi(await traduttore.lingue(in: l.arrivo, altra: l.altra), nil) }
             return
         }
+        if azione == "claudeEsci" {
+            Task { do { try await Claude.esci(); rispondi(true, nil) } catch { rispondi(nil, error.localizedDescription) } }
+            return
+        }
         if azione == "claudeStato" {
             Task { rispondi(chi === self ? await Claude.stato() : (await Claude.stato()).filter { ["installato", "dentro"].contains($0.key) }, nil) }
             return

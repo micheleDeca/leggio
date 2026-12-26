@@ -1,7 +1,7 @@
 import Foundation
 
 /// Parla con il programma `claude` già installato sul Mac (Claude Code), con l'accesso di chi usa Leggio: l'abbonamento, la
-/// Console o una chiave API. Leggio non vede e non gestisce l'accesso: lo fa Claude Code, nel Terminale.
+/// Console o una chiave API. Leggio non vede l'accesso: lo fa Claude Code, nel Terminale. Può solo chiedergli di uscire.
 /// Claude riceve solo il testo mandato da Leggio: niente strumenti, file o impostazioni personali.
 final class Claude {
     enum Evento {
@@ -61,23 +61,54 @@ final class Claude {
                 let o = (try? JSONSerialization.jsonObject(with: dati) as? [String: Any]) ?? [:]
                 // Le versioni vecchie non hanno questo comando: se il programma c'è si prova lo stesso.
                 let dentro = o["loggedIn"] as? Bool ?? (p.terminationStatus == 0 || o.isEmpty)
-                let metodo = ["claude.ai": "abbonamento", "oauth_token": "abbonamento", "api_key": "chiave", "api_key_helper": "chiave"][o["authMethod"] as? String ?? ""] ?? "altro"
-                c.resume(returning: ["installato": true, "dentro": dentro, "metodo": metodo, "piano": o["subscriptionType"] as? String ?? "", "chiave": false])
+                c.resume(returning: ["installato": true, "dentro": dentro, "metodo": metodo(o), "piano": o["subscriptionType"] as? String ?? "", "chiave": false])
             }
         }
+    }
+
+    /// Abbonamento o a consumo: chi ha un abbonamento ed entra con la Console paga a parte, e deve potersene accorgere.
+    private static func metodo(_ o: [String: Any]) -> String {
+        switch o["authMethod"] as? String {
+        case "claude.ai", "oauth_token": return "abbonamento"
+        case "third_party": return "altrove"
+        case nil, "none": return "altro"
+        // La Console, le chiavi, e i modi che ancora non si conoscono: se c'è un piano lo si vede da lì.
+        default: return (o["subscriptionType"] as? String ?? "").isEmpty ? "consumo" : "abbonamento"
+        }
+    }
+
+    /// Esce dall'account in Claude Code. Vale per tutto il Mac: l'accesso è uno solo, anche per il Terminale.
+    static func esci() async throws {
+        guard let programma = trova() else { return }
+        let riuscito = await withCheckedContinuation { c in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let p = Process()
+                p.executableURL = programma
+                p.arguments = ["auth", "logout"]
+                p.environment = ambiente(conChiave: false)
+                p.standardOutput = FileHandle.nullDevice
+                p.standardError = FileHandle.nullDevice
+                p.standardInput = FileHandle.nullDevice
+                guard (try? p.run()) != nil else { return c.resume(returning: false) }
+                DispatchQueue.global().asyncAfter(deadline: .now() + 20) { if p.isRunning { p.terminate() } }
+                p.waitUntilExit()
+                c.resume(returning: p.terminationStatus == 0)
+            }
+        }
+        guard riuscito else { throw ErroreLeggio(T("Claude Code non è riuscito a uscire. Apri il Terminale e scrivi: claude auth logout")) }
     }
 
     /// I comandi ufficiali, da eseguire nel Terminale davanti a chi usa il Mac. Leggio non vede password né codici.
     static func comando(_ cosa: String) -> String? {
         let programma = trova().map { "'\($0.path)'" } ?? "claude"
-        return ["installa": "curl -fsSL https://claude.ai/install.sh | bash", "accedi": "\(programma) auth login", "accediConsole": "\(programma) auth login --console"][cosa]
+        return ["installa": "curl -fsSL https://claude.ai/install.sh | bash", "accedi": "\(programma) auth login --claudeai", "accediConsole": "\(programma) auth login --console"][cosa]
     }
 
     static func copione(_ cosa: String) throws -> URL {
         guard let comando = comando(cosa) else { throw ErroreLeggio(T("Azione sconosciuta: {0}", cosa)) }
         let f = FileManager.default.temporaryDirectory.appendingPathComponent("leggio-\(cosa).command")
         // Dopo l'installazione si passa subito all'accesso.
-        let poi = cosa == "installa" ? "\n[ -x \"$HOME/.local/bin/claude\" ] && \"$HOME/.local/bin/claude\" auth login" : ""
+        let poi = cosa == "installa" ? "\n[ -x \"$HOME/.local/bin/claude\" ] && \"$HOME/.local/bin/claude\" auth login --claudeai" : ""
         try "#!/bin/bash\nclear\necho '$ \(comando.replacingOccurrences(of: "'", with: ""))'\n\(comando)\(poi)\necho\necho '\(T("Fatto: puoi chiudere questa finestra e tornare su Leggio.").replacingOccurrences(of: "'", with: "’"))'\n"
             .write(to: f, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: f.path)

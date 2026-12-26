@@ -110,10 +110,11 @@
   </main>
 
   <aside id="margine" aria-label="Note e spiegazioni">
-    <div class="scelta" id="viste" role="group" aria-label="Quali note mostrare">
+    <div id="tira-note" role="separator" aria-orientation="vertical" tabindex="0" title="Trascina per allargare o stringere le note. Con un doppio clic tornano come prima." aria-label="Larghezza delle note"></div>
+    <div class="capo-note"><div class="scelta" id="viste" role="group" aria-label="Quali note mostrare">
       <button data-comando="noteTutte" title="Tutte le note di questa pagina">Tutte</button>
       <button data-comando="notaUna" title="Solo la nota del punto che stai leggendo">Questo punto</button>
-    </div>
+    </div><button class="icona testo" data-comando="aspettoNote" title="Grandezza e carattere delle note" aria-label="Grandezza e carattere delle note" aria-expanded="false">Aa</button></div>
     <div id="schede"></div>
     <form id="chiedi">
       <textarea rows="1" placeholder="Chiedi a Claude su questa pagina" aria-label="Domanda per Claude"></textarea>
@@ -136,6 +137,7 @@
 
 <div id="bolla" hidden></div>
 <div id="aspetto" class="riquadro" hidden></div>
+<div id="aspetto-note" class="riquadro" hidden></div>
 <div id="cerca" hidden></div>
 <div id="lente" hidden></div>
 <button id="aggiusta" class="pillola" title="Correggi questa formula" hidden><svg><use href="#i-formula"/></svg>Aggiusta</button>
