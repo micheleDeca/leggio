@@ -19,12 +19,16 @@ import WebKit
         for f in a.dropFirst(5) { _ = try libreria.importa(URL(fileURLWithPath: f)) }
         let ponte = Ponte(libreria: libreria, interfaccia: URL(fileURLWithPath: a[2]))
         var v: WKWebView = ponte.vista
-        let finestra = NSWindow(contentRect: NSRect(x: -6000, y: 0, width: 1440, height: 900), styleMask: [.borderless], backing: .buffered, defer: false)
+        let finestra = NSWindow(contentRect: NSRect(x: -6000, y: 0, width: 1000, height: 660), styleMask: [.borderless], backing: .buffered, defer: false)
         finestra.contentView = v
         v.configuration.preferences.setValue(false, forKey: "hiddenPageDOMTimerThrottlingEnabled")
         finestra.orderBack(nil)
         try await aspetta(v)
         for passo in try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: a[3]))) as? [[String: String]] ?? [] {
+            if let misura = passo["finestra"]?.split(separator: "x").compactMap({ Double($0) }), misura.count == 2 {
+                finestra.setContentSize(NSSize(width: misura[0], height: misura[1]))
+                try await Task.sleep(for: .milliseconds(400))
+            }
             // Lo stesso Leggio come lo vede un tablet o un telefono, dal server del Mac.
             if let misura = passo["schermo"]?.split(separator: "x").compactMap({ Double($0) }), misura.count == 2 {
                 finestra.setContentSize(NSSize(width: misura[0], height: misura[1]))

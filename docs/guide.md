@@ -12,6 +12,9 @@
 - [Tablet and phone](#tablet-and-phone)
 - [Taking your work elsewhere](#taking-your-work-elsewhere)
 - [Settings](#settings)
+- [Connecting Claude](#connecting-claude)
+- [Formats](#formats)
+- [Shortcuts](#shortcuts)
 
 The answers in these pictures were written by Claude. The notes are made up, and the papers are public ones about retrieval-augmented generation.
 
@@ -20,14 +23,14 @@ The answers in these pictures were written by Claude. The notes are made up, and
 ![The window the first time you open Leggio](images/en/start.jpg)
 
 1. In Notion, open the page of your course. Choose `···` → **Export**, format **Markdown & CSV**, with **Include subpages** on.
-2. Drag the zip into the window. PDFs, Word files and [the other formats](../README.md#bring-your-notes-in) work the same way.
+2. Drag the zip into the window. PDFs, Word files and [the other formats](#formats) work the same way.
 3. No notes at hand? Press **Try a sample page**.
 
-If you change the page in Notion, export it and drag it in again. Your highlights and notes stay where they were.
+If you change the page in Notion, export it and drag it in again. Your highlights and notes stay where they were. If you edited the page in Leggio too, the changes are merged, and where both sides changed the same paragraph you find both versions, marked ⚠️.
 
 ## Reading
 
-![Notes in two columns with highlights](images/en/reading.jpg)
+![Notes with highlights, in one column](images/en/reading.jpg)
 
 - The three buttons at the top right choose one scrolling column, or two or three to page through with `→`, `←` or space.
 - The bar at the bottom is a map of the page. The dots are your notes. Click anywhere on it to go there.
@@ -46,7 +49,7 @@ Select some text and a bar appears.
 
 **Explain** opens the margin and Claude explains that passage, starting from what your page says. Then you can go on: **Simpler**, **An example**, **A drawing**, **Exam question**, or your own question in the field at the bottom.
 
-![An explanation in the margin, in the dark theme](images/en/explain.jpg)
+![An explanation in the margin](images/en/explain.jpg)
 
 At the top of the margin, **All** lists every note on the page and **Take me to the text** brings you to the right spot. **This spot** shows only the note for what you are reading.
 
@@ -142,7 +145,11 @@ If Leggio can't find the sentence in the PDF, the cell says **to check**. A sent
 2. Scan the QR code with the tablet. It opens in the browser, with nothing to install.
 3. Use your finger to scroll. Hold on a word to select it, or use a pen to highlight directly.
 
-Whatever you do on one side shows up on the other. The Mac has to stay on, with Leggio open and on the same network. [More about access and security](../README.md#from-a-tablet).
+Whatever you do on one side shows up on the other. The browser must be recent: iPadOS 17.5, or Chrome 123 and later.
+
+- The Mac has to stay on, with Leggio open, on the same network. Away from home it works through Tailscale.
+- Access is off every time the app starts, needs a code, and never answers public addresses.
+- On your home network the connection is not encrypted. On public Wi-Fi use the Tailscale address.
 
 <p>
   <img src="images/en/phone.jpg" width="270" alt="Notes on a phone">
@@ -164,3 +171,44 @@ Press ⌘, to choose the language, the look, the translation languages and the C
 Under **Claude** you can see whether your questions go to your subscription or are billed by use. **Disconnect** signs you out, so you can come back in with another account.
 
 ![Settings](images/en/settings.jpg)
+
+## Connecting Claude
+
+Leggio runs [Claude Code](https://code.claude.com/docs) on your Mac, with your own account. If you already use it, there is nothing to set up. Otherwise **Settings → Claude** walks you through it:
+
+1. **Install.** Terminal opens and runs Anthropic's official installer. You see the command before it runs.
+2. **Sign in.** Terminal opens your browser on Anthropic's page. If you have a paid Claude plan, choose **Sign in with your subscription**.
+
+You can also sign in with a Console account or use an API key, but those are billed separately, by use, even if you have a subscription. A key is stored in the Mac's Keychain and passed only to Claude Code. Leggio never sees your password.
+
+**Disconnect** signs Claude Code out on this Mac, in Terminal too.
+
+## Formats
+
+| Format | What you get |
+| --- | --- |
+| Notion (zip) | Pages, subpages, figures, tables, formulas, attached PDFs |
+| PDF | Slides or pages side by side, searchable |
+| Word `.docx` | Headings, tables, figures, formulas |
+| PowerPoint `.pptx` | One section per slide |
+| EPUB | One page per chapter |
+| Markdown, web pages, Jupyter notebooks | Text, code, formulas, figures |
+| CSV, TSV, plain text, images | One page each |
+| `.doc`, `.rtf`, `.odt` | Text only: figures and equations are lost, so save as `.docx` first |
+
+## Shortcuts
+
+| Key | |
+| --- | --- |
+| `→` `←` or space | Next or previous screen |
+| `1` `2` `3` `4` | Highlight the selected text |
+| `N` `T` `S` `C` `D` `M` `F` `R` | Note, translate, explain, ask, draw, edit, formula, must be in the review (on the selected text) |
+| ⌘D, ⇧⌘D | Set the bookmark, go to it |
+| ⌘E, ⌘N | Edit the notes, new page |
+| ⇧⌘H | Home: your folders, and the pages you are halfway through |
+| ⇧⌘N, ⇧⌘P | New folder, add a paper |
+| ⌘O, ⇧⌘E | Import, export |
+| ⌘F | Search every page and slide |
+| ⌘1, ⌘2, ⌘3 | Outline, margin, review sheet |
+| ⇧⌘T | Read from a tablet |
+| ⌘, | Settings |
