@@ -120,6 +120,28 @@ export function intervallo(radice, ini, fine) {
   return r;
 }
 
+/** Il punto del testo in quella posizione dello schermo, come [nodo, posto]. */
+export function cursore(x, y) {
+  const p = document.caretPositionFromPoint?.(x, y);
+  if (p) return [p.offsetNode, p.offset];
+  const r = document.caretRangeFromPoint?.(x, y);
+  return r && [r.startContainer, r.startOffset];
+}
+
+// Dopo queste il punto non chiude la frase.
+const ABBREVIATA = /(?:^|[\s(])(?:es|cfr|cf|fig|tab|eq|sez|sec|cap|pag|pp|vol|vs|al|e\.g|i\.e|n|nr|art|dott|prof|sig|ing|dr|mr|mrs)\.\s*$/i;
+const divisore = new Intl.Segmenter(undefined, { granularity: 'sentence' });
+/** Le frasi di un testo, come [ini, fine], senza gli spazi attorno. */
+export function frasi(testo) {
+  const tagli = [];
+  for (const { segment, index } of divisore.segment(testo)) {
+    const prima = tagli.at(-1);
+    if (prima && ABBREVIATA.test(testo.slice(...prima))) prima[1] = index + segment.length;
+    else tagli.push([index, index + segment.length]);
+  }
+  return tagli.map(([a, b]) => { while (a < b && /\s/.test(testo[a])) a++; while (b > a && /\s/.test(testo[b - 1])) b--; return [a, b]; }).filter(([a, b]) => b > a);
+}
+
 /** Il testo come va dato a Claude o al traduttore: formule in LaTeX, un a capo tra i blocchi. */
 export function leggibile(radice, ini = 0, fine = Infinity) {
   let fuori = '', blocco = null, ultimo = -1;

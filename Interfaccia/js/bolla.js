@@ -5,11 +5,12 @@ import { app, inPagine } from './stato.js';
 import { daIntervallo, leggibile, mappa } from './ancora.js';
 import { formula } from './testo.js';
 import { bloccoDi } from './lettore.js';
-import { COLORI, nuovo, colora, elimina, mostra, chiediSu, invio } from './segni.js';
+import { COLORI, nuovo, colora, elimina, mostra, chiediSu, invio, scegli, giaScelto, doveSta } from './segni.js';
 import { traduciMeglio, contestoDi, pronto } from './claude.js';
 import { modifica } from './scrivi.js';
 import * as slide from './slide.js';
 import * as lente from './lente.js';
+import * as ripasso from './ripasso.js';
 
 const B = $('#bolla'), T = $('#testo'), L = $('#lettore');
 let ora = null;      // {ancora, pagina, testo, blocco, rett} oppure {segno, …}
@@ -138,8 +139,19 @@ export const azioni = {
     chiudi();
     modifica({ ...(segno ? { blocco } : {}), sotto: true, disegno: true, punto: testo });
   },
+  /** Quello che è selezionato non deve mancare nel ripasso. */
+  ripasso() {
+    if (!perRipasso()) return;
+    const messo = scegli(qui(), 'frase');
+    finisci();
+    avvisa(messo ? t('Questo ci sarà nel ripasso') : t('Tolto un punto dal ripasso'), messo ? { nome: app.pagina.ripasso ? t('Apri il ripasso') : t('Prepara il ripasso'), fai: () => ripasso.apri() } : undefined);
+  },
   elimina() { const s = ora.segno; finisci(); if (s) elimina(s); },
 };
+
+/** Il titolo della pagina non è un punto degli appunti. */
+const perRipasso = () => app.haClaude && (app.pagina.tipo === 'pdf' || ora.blocco?.dataset.b >= 0);
+const qui = () => ora.segno ? doveSta(ora.segno) : { ini: ora.ancora.ini, fine: ora.ancora.fine, pagina: ora.pagina };
 
 function finisci() {
   chiudi();
@@ -159,6 +171,7 @@ function disegna() {
     ora.formula && fai(ora.formula.nodo ? t('Aggiusta') : t('Formula'), 'formula', azioni.formula, 'F'),
     app.haClaude && app.pagina.tipo !== 'pdf' && fai(t('Disegna'), 'disegna', azioni.disegna, 'D', 'claude'),
     app.pagina.tipo !== 'pdf' && fai(t('Modifica'), 'modifica', azioni.modifica, 'M'),
+    perRipasso() && el('button.fai.breve', { title: `${t('Non deve mancare nel ripasso')} (R)`, 'aria-label': t('Non deve mancare nel ripasso'), 'aria-pressed': String(giaScelto(qui()).length > 0), onclick: azioni.ripasso }, icona('ripasso'), el('span', {}, t('Ripasso'))),
     s && el('button.fai', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: azioni.elimina }, icona('cestino'))));
   B.hidden = false;
   posto = [L.scrollLeft, L.scrollTop];

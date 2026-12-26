@@ -306,7 +306,7 @@ export function disegnaMappa() {
 
 export function disegnaPunti() {
   const visti = new Set();
-  $('#punti').replaceChildren(...[...T.querySelectorAll('[data-segno]:not([data-formula], .nascosta)')].flatMap(m => {
+  $('#punti').replaceChildren(...[...T.querySelectorAll('[data-segno]:not([data-muto], .nascosta)')].flatMap(m => {
     if (visti.has(m.dataset.segno)) return [];
     visti.add(m.dataset.segno);
     const r = m.getClientRects()[0];

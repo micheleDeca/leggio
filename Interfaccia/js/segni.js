@@ -1,6 +1,7 @@
 // Evidenziazioni, note e spiegazioni: nel testo, nel margine e, se si vuole, inserite fra un paragrafo e l'altro.
 //
 // Un segno è {id, ancora, pagina, colore, nota, dialogo, nelTesto, creato} e, se lì c'è una formula aggiustata, {formula, grande}.
+// `ripasso` è 'titolo' o 'frase' se quel punto non deve mancare nel ripasso.
 // `ancora` è null per le note e le domande sull'intera pagina; `pagina` è il numero della slide nei PDF;
 // `nota` è null finché non se ne scrive una; `dialogo` è l'elenco [{ruolo: 'tu' | 'claude', testo}].
 import { $, el, icona, avvisa, chiama, idNuovo } from './ponte.js';
@@ -29,11 +30,14 @@ let attivo = null;           // la nota di cui si sta parlando: nella vista «Qu
 export const segno = id => app.segni.find(s => s.id === id);
 const radiceDi = s => app.pagina.tipo === 'pdf' ? T.querySelector(`.foglio[data-n="${s.pagina}"] .strato`) : T;
 const nodi = id => T.querySelectorAll(`[data-segno="${id}"]`);
-const classi = s => [s.colore && `c-${s.colore}`, s.nota && 'con-nota', (s.dialogo.length || inCorso.has(s.id)) && 'con-claude'].filter(Boolean);
+const classi = s => [s.colore && `c-${s.colore}`, s.nota && 'con-nota', s.ripasso && 'scelto', (s.dialogo.length || inCorso.has(s.id)) && 'con-claude'].filter(Boolean);
 
 const spoglio = s => !s.colore && s.nota === null && !s.dialogo.length;
-/** Una formula aggiustata senza note: si vede solo nel testo, non nel margine. */
-export const soloFormula = s => !!s.formula && spoglio(s) && !inCorso.has(s.id);
+/** Non c'è più niente da ricordare: il segno si può togliere. */
+const inutile = s => spoglio(s) && !s.formula && !s.ripasso;
+/** Una formula aggiustata o un punto scelto per il ripasso, senza note: si vede solo nel testo, non nel margine. */
+export const muto = s => !!(s.formula || s.ripasso) && spoglio(s) && !inCorso.has(s.id);
+export const soloFormula = s => muto(s) && !s.ripasso;
 
 // ── Nel testo ───────────────────────────────────────────────
 
@@ -42,9 +46,9 @@ function cancella(id) {
     if (n.matches('mark')) scarta(n);
     else if (n.matches('.composta')) n.remove();
     else {
-      n.classList.remove('segnato', 'con-nota', 'con-claude', 'nascosta', ...COLORI.map(c => 'c-' + c));
+      n.classList.remove('segnato', 'scelto', 'con-nota', 'con-claude', 'nascosta', ...COLORI.map(c => 'c-' + c));
       delete n.dataset.segno;
-      delete n.dataset.formula;
+      delete n.dataset.muto;
       if (n.originale) { n.innerHTML = n.originale.html; n.dataset.tex = n.originale.tex; delete n.originale; }
     }
   }
@@ -60,9 +64,9 @@ function disegna(s) {
   if (!p) return;
   avvolgi(radice, p.ini, p.fine,
     () => el('mark', { class: classi(s).join(' '), 'data-segno': s.id }),
-    n => { if (!soloFormula(s)) n.classList.add('segnato', ...classi(s)); n.dataset.segno = s.id; });
+    n => { if (!soloFormula(s)) n.classList.add(...(muto(s) ? [] : ['segnato']), ...classi(s)); n.dataset.segno = s.id; });
   if (s.formula) componi(s);
-  if (soloFormula(s)) nodi(s.id).forEach(n => { n.dataset.formula = ''; });
+  if (muto(s)) nodi(s.id).forEach(n => { n.dataset.muto = ''; });
   if (s.nelTesto) innesta(s);
 }
 
@@ -92,7 +96,7 @@ export function tieniFormula({ segno: s, ancora, grande }, tex) {
 export function rimettiFormula(s) {
   const prima = s.formula, pagina = app.pagina;
   delete s.formula;
-  if (spoglio(s)) { app.segni.splice(app.segni.indexOf(s), 1); cancella(s.id); }
+  if (inutile(s)) { app.segni.splice(app.segni.indexOf(s), 1); cancella(s.id); }
   cambiato(s, true);
   avvisa(t('Formula rimessa com’era'), { nome: t('Annulla'), fai: () => {
     if (app.pagina !== pagina) return avvisa(t('Per annullare torna prima sulla pagina della formula'));
@@ -146,6 +150,7 @@ export function nuovo(dati, impagina) {
   const uguale = dati.ancora && app.segni.find(s => s.ancora?.ini === dati.ancora.ini && s.ancora.fine === dati.ancora.fine && s.pagina === dati.pagina);
   if (uguale) {
     if (dati.colore) uguale.colore = dati.colore;
+    if (dati.ripasso) uguale.ripasso = dati.ripasso;
     if (dati.formula) Object.assign(uguale, { formula: dati.formula, grande: dati.grande });
     if (dati.nota) uguale.nota = uguale.nota ? `${uguale.nota}\n\n${dati.nota}` : dati.nota;
     else if (dati.nota === '') uguale.nota ??= '';
@@ -164,7 +169,7 @@ export function evidenzia({ ini, fine, pagina }, colore) {
   if (!radice) return;
   const { testo } = mappa(radice);
   for (const s of [...app.segni]) {
-    const p = s.pagina === pagina && s.colore && !s.formula && s.nota === null && !s.dialogo.length && !inCorso.has(s.id) && posti.get(s.id);
+    const p = s.pagina === pagina && s.colore && !s.formula && !s.ripasso && s.nota === null && !s.dialogo.length && !inCorso.has(s.id) && posti.get(s.id);
     if (!p) continue;
     const tocca = p.ini < fine && p.fine > ini || testo.slice(p.fine, ini) === ' ' || testo.slice(fine, p.ini) === ' ';
     if (!(s.colore === colore ? tocca : p.ini >= ini && p.fine <= fine)) continue;
@@ -177,7 +182,7 @@ export function evidenzia({ ini, fine, pagina }, colore) {
 
 export function colora(s, colore) {
   s.colore = s.colore === colore ? null : colore;
-  if (spoglio(s) && !s.formula) return elimina(s);
+  if (inutile(s)) return elimina(s);
   cambiato(s, s.nelTesto);
 }
 
@@ -188,10 +193,11 @@ export function elimina(s) {
   inCorso.delete(s.id);
   if (s.formula) {
     // Se ne vanno nota e colore; la formula aggiustata resta.
-    const { colore, nota, dialogo, nelTesto } = s;
+    const { colore, nota, dialogo, nelTesto, ripasso } = s;
     Object.assign(s, { colore: null, nota: null, dialogo: [], nelTesto: false });
+    delete s.ripasso;
     cambiato(s, nelTesto);
-    if (nota || dialogo.length) avvisa(t('Nota eliminata'), { nome: t('Annulla'), fai: () => { if (app.pagina === pagina) { Object.assign(s, { colore, nota, dialogo, nelTesto }); cambiato(s, nelTesto); } } });
+    if (nota || dialogo.length) avvisa(t('Nota eliminata'), { nome: t('Annulla'), fai: () => { if (app.pagina === pagina) { Object.assign(s, { colore, nota, dialogo, nelTesto, ...(ripasso ? { ripasso } : {}) }); cambiato(s, nelTesto); } } });
     return;
   }
   app.segni.splice(i, 1);
@@ -203,6 +209,45 @@ export function elimina(s) {
     if (app.pagina !== pagina) return avvisa(t('Per annullare torna prima sulla pagina della nota'));
     app.segni.splice(i, 0, s);
     cambiato(s, s.nelTesto);
+  } });
+}
+
+// ── I punti scelti per il ripasso ───────────────────────────
+
+let suScelte = () => {};
+export const quandoCambiano = f => { suScelte = f; };
+const presi = () => app.segni.filter(s => s.ripasso && !persa(s));
+export const quantiScelti = () => presi().length;
+
+/** Nell'ordine del testo: {id, tipo, pagina, nodo, testo}. */
+export const scelti = () => presi().sort((a, b) => chiave(a) - chiave(b)).map(s => {
+  const p = posti.get(s.id), testo = s.pagina ? s.ancora.testo.replace(/(\p{Ll})-\n(\p{Ll})/gu, '$1$2') : leggibile(T, p.ini, p.fine).replaceAll('[figura]', '');
+  return { id: s.id, tipo: s.ripasso, pagina: s.pagina, nodo: nodi(s.id)[0], testo: testo.replace(/\s+/g, ' ').trim() };
+}).filter(s => s.testo);
+
+const sopra = ({ ini, fine, pagina }) => presi().filter(s => s.pagina === pagina && (p => p && p.ini < fine && p.fine > ini)(posti.get(s.id)));
+export const doveSta = s => ({ ...posti.get(s.id), pagina: s.pagina });
+/** Il punto è già tutto dentro una scelta? */
+export const giaScelto = dove => sopra(dove).filter(s => (p => p.ini <= dove.ini && p.fine >= dove.fine)(posti.get(s.id)));
+
+function scorda(s) {
+  delete s.ripasso;
+  inutile(s) ? elimina(s) : cambiato(s);
+}
+/** Mette un punto fra quelli che non devono mancare nel ripasso; se c'è già, lo toglie. Dice se adesso c'è. */
+export function scegli(dove, tipo) {
+  const radice = radiceDi(dove), gia = giaScelto(dove);
+  if (!radice) return false;
+  (gia.length ? gia : sopra(dove)).forEach(scorda);
+  if (!gia.length) nuovo({ ancora: daPosti(radice, dove.ini, dove.fine), pagina: dove.pagina, ripasso: tipo });
+  return !gia.length;
+}
+export function scordaScelte() {
+  const pagina = app.pagina, tolte = presi().map(s => [s, s.ripasso]);
+  tolte.forEach(([s]) => scorda(s));
+  avvisa(tolte.length === 1 ? t('Tolto un punto dal ripasso') : t('Tolti {0} punti dal ripasso', tolte.length), { nome: t('Annulla'), fai: () => {
+    if (app.pagina !== pagina) return avvisa(t('Per annullare torna prima sulla pagina della nota'));
+    for (const [s, tipo] of tolte) { s.ripasso = tipo; if (!app.segni.includes(s)) app.segni.push(s); cambiato(s); }
   } });
 }
 
@@ -256,7 +301,7 @@ async function dove(s) {
 export const occupato = () => [...inCorso.values()].some(v => !v.errore);
 
 export async function chiediSu(s, testo = SPIEGA) {
-  if (!pronto()) { if (app.segni.includes(s) && spoglio(s) && !s.formula) elimina(s); return; }
+  if (!pronto()) { if (app.segni.includes(s) && inutile(s)) elimina(s); return; }
   if (inCorso.has(s.id) && !inCorso.get(s.id).errore) return;
   // Se l'ultima domanda è rimasta senza risposta, quella nuova la sostituisce.
   if (s.dialogo.at(-1)?.ruolo === 'tu') s.dialogo.pop();
@@ -286,7 +331,7 @@ export async function chiediSu(s, testo = SPIEGA) {
         else { s.dialogo.pop(); inCorso.delete(s.id); }
         // La risposta può arrivare quando si sta già leggendo un'altra pagina.
         if (app.pagina === pagina) {
-          if (spoglio(s) && !s.formula && !stato.errore) return elimina(s);
+          if (inutile(s) && !stato.errore) return elimina(s);
           cambiato(s, s.nelTesto);
         } else salvaSegni(pagina);
         if (errore && stato.testo) avvisa(errore);
@@ -302,9 +347,10 @@ let lista = [], posto = 0;   // le note nell'ordine del testo, e a che punto è 
 const persa = s => !!s.ancora && posti.get(s.id) === null;
 
 export function schede() {
-  const P = app.preferenze, mostrati = app.segni.filter(s => !soloFormula(s)).sort((a, b) => chiave(a) - chiave(b));
+  const P = app.preferenze, mostrati = app.segni.filter(s => !muto(s) || s.ripasso && persa(s)).sort((a, b) => chiave(a) - chiave(b));
   lista = [...mostrati.filter(s => !persa(s)), ...mostrati.filter(persa)];
   $('#conta').textContent = lista.length || '';
+  suScelte();
   if (!P.margine) return;
   const sola = P.vista === 'una';
   // Eliminata quella aperta, si passa a quella che ne prende il posto.
@@ -516,7 +562,7 @@ function campoNota(s) {
     if (!app.segni.includes(s) || s.nota === null) return;
     if (!s.nota.trim()) {
       s.nota = null;
-      if (spoglio(s) && !s.formula) return elimina(s);
+      if (inutile(s)) return elimina(s);
     }
     cambiato(s, s.nelTesto);
   }, 120));
@@ -543,8 +589,8 @@ function inMarkdown(s) {
 }
 
 export function copiaTutto() {
-  if (!app.segni.some(s => !soloFormula(s))) return avvisa(t('In questa pagina non ci sono ancora note'));
-  const testo = `# ${app.pagina.titolo.trim()}: ${t('note')}\n\n` + app.segni.filter(s => !soloFormula(s)).sort((a, b) => chiave(a) - chiave(b)).map(inMarkdown).filter(Boolean).join('\n\n---\n\n');
+  if (!app.segni.some(s => !muto(s))) return avvisa(t('In questa pagina non ci sono ancora note'));
+  const testo = `# ${app.pagina.titolo.trim()}: ${t('note')}\n\n` + app.segni.filter(s => !muto(s)).sort((a, b) => chiave(a) - chiave(b)).map(inMarkdown).filter(Boolean).join('\n\n---\n\n');
   chiama('copia', { testo });
   avvisa(t('Note e spiegazioni copiate: puoi incollarle in Notion'));
 }

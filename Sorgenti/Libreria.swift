@@ -183,7 +183,8 @@ final class Libreria {
     /// Solo quello che Leggio sa leggere: può arrivare anche dalla copia di qualcun altro.
     private static func ripassoPulito(_ r: [String: Any]) -> [String: Any]? {
         guard let testo = r["testo"] as? String, !testo.isEmpty, testo.utf8.count <= 400_000 else { return nil }
-        return ["testo": testo, "fonti": r["fonti"] as? [String: String] ?? [:], "impronta": r["impronta"] as? String ?? "", "fatto": r["fatto"] as? String ?? ""]
+        return ["testo": testo, "fonti": r["fonti"] as? [String: String] ?? [:], "impronta": r["impronta"] as? String ?? "", "fatto": r["fatto"] as? String ?? "",
+                "scelti": Array((r["scelti"] as? [String] ?? []).prefix(500))]
     }
 
     // MARK: Cartelle
@@ -759,6 +760,7 @@ final class Libreria {
         if let v = n["pagina"] as? Int { p["pagina"] = v }
         if let v = n["formula"] as? String { p["formula"] = v }
         if let v = n["grande"] as? Bool { p["grande"] = v }
+        if let v = n["ripasso"] as? String, ["titolo", "frase"].contains(v) { p["ripasso"] = v }
         return p
     }
 

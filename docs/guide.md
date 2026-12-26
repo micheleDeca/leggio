@@ -78,11 +78,17 @@ Formulas that can't be displayed turn red. Click **Fix with Claude**, check the 
 
 ## Reviewing before an exam
 
-Press **Review** at the top, or ⌘3. Claude reads the whole page and writes a sheet with what to remember. The small arrow after each point takes you to where your notes say it.
+Press **Review** at the top, or ⌘3.
+
+If some things must be in it, press **Choose points first**. The bar at the top turns green: click a heading to have its whole section covered, or a sentence to keep that one. Another click takes it out.
+
+![Choosing headings and sentences for the review](images/en/choose.jpg)
+
+Then press **Make the review sheet**. Claude reads the whole page and writes a sheet with what to remember, and a green tick marks the points you chose. Leggio checks them: if Claude skips one, it is added at the end in the words of your notes. The small arrow after each point takes you to where your notes say it.
 
 ![The review sheet](images/en/review.jpg)
 
-You can make it shorter or more complete, add exam questions, or say what to change. The sheet is saved with the page. If your notes change, Leggio tells you that it is out of date.
+You can make it shorter or more complete, add exam questions, or say what to change. If you choose more points later, **Add them** puts them in without redoing the rest. The sheet is saved with the page. If your notes change, Leggio tells you that it is out of date.
 
 ## Folders and Home
 

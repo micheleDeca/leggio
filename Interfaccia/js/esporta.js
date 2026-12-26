@@ -6,7 +6,7 @@ import { app, trova, figli, corsoDi, cartellaDi, cime, salvaTutto } from './stat
 import { impagina, rendi, formula } from './testo.js';
 import { finito, haDisegni, sostituisci } from './disegno.js';
 import { mappa, ritrova, avvolgi, leggibile } from './ancora.js';
-import { soloFormula, eSpiega } from './segni.js';
+import { muto, eSpiega } from './segni.js';
 import { documentoWord } from './word.js';
 import { componi, pulito } from './ripasso.js';
 
@@ -75,7 +75,7 @@ export async function esporta({ cosa, note, formato }) {
   if (formato === 'leggio') r = await chiama('esporta', { nome, est: 'leggio', pagine: pagine.map(p => p.id), soloNote: note === 'solo' });
   else {
     const lette = await Promise.all(pagine.map(async p => ({ ...p, ...await chiama('pagina', { id: p.id }) })));
-    const conNote = lette.filter(p => p.segni.some(s => !soloFormula(s)));
+    const conNote = lette.filter(p => p.segni.some(s => !muto(s)));
     if ((formato === 'tsv' || note === 'solo') && !conNote.length) { avvisa(t('Non ci sono note da esportare.')); return false; }
     const conRipasso = lette.filter(p => p.ripasso);
     if (formato !== 'tsv' && note === 'ripasso' && !conRipasso.length) { avvisa(t('Qui non c’è ancora nessun ripasso da esportare.')); return false; }
@@ -125,7 +125,7 @@ function riquadro(s, cita) {
 const citazione = s => (s.pagina ? `Slide ${s.pagina}${s.ancora ? ': ' : ''}` : '') + (s.ancora && s.ancora.testo !== '\uFFFC' ? `«${s.ancora.testo.replaceAll('\uFFFC', '…').trim()}»` : '');
 
 function vesti(p, note, tutte) {
-  const { d, posti } = prepara(p), segni = p.segni.filter(s => !soloFormula(s)).sort(ordine(posti));
+  const { d, posti } = prepara(p), segni = p.segni.filter(s => !muto(s)).sort(ordine(posti));
   if (note === 'solo' || p.tipo === 'pdf') {
     const citati = new Map(segni.map(s => [s.id, posti.has(s.id) ? leggibile(d, posti.get(s.id).ini, posti.get(s.id).fine) : '']));
     d.replaceChildren(...segni.map(s => scritte(s) ? riquadro(s, s.pagina || !citati.get(s.id) ? citazione(s) : null) : el('p', {}, el('mark', { class: `c-${s.colore}` }, ...(citati.get(s.id) ? [] : [citazione(s)])))));
@@ -228,7 +228,7 @@ export function notaInMarkdown(s, passaggio, file) {
 
 function noteInMarkdown(p, file) {
   const { d, posti } = prepara(p);
-  return p.segni.filter(s => !soloFormula(s)).sort(ordine(posti)).map(s => notaInMarkdown(s, posti.has(s.id) ? leggibile(d, posti.get(s.id).ini, posti.get(s.id).fine) : undefined, file)).join('\n\n---\n\n');
+  return p.segni.filter(s => !muto(s)).sort(ordine(posti)).map(s => notaInMarkdown(s, posti.has(s.id) ? leggibile(d, posti.get(s.id).ini, posti.get(s.id).fine) : undefined, file)).join('\n\n---\n\n');
 }
 
 /** Cambia le destinazioni dei collegamenti. Come in Libreria.swift, ammette parentesi annidate. */
@@ -283,7 +283,7 @@ function anki(pagine) {
   };
   const carte = pagine.flatMap(p => {
     const { d, posti } = prepara(p);
-    return p.segni.filter(s => !soloFormula(s) && scritte(s)).sort(ordine(posti)).map(s => {
+    return p.segni.filter(s => !muto(s) && scritte(s)).sort(ordine(posti)).map(s => {
       const passaggio = posti.has(s.id) ? leggibile(d, posti.get(s.id).ini, posti.get(s.id).fine) : citazione(s), domande = s.dialogo.filter((x, i) => x.ruolo === 'tu' && !eSpiega(x.testo)).map(x => x.testo);
       const davanti = [passaggio.replace('[figura]', '').trim(), ...domande].filter(Boolean).join('\n\n') || p.titolo.trim();
       const dietro = [s.nota?.trim(), ...s.dialogo.filter(x => x.ruolo === 'claude').map(x => x.testo)].filter(Boolean).join('\n\n');

@@ -3,7 +3,7 @@
 import { $, el, icona, avvisa } from './ponte.js';
 import { t } from './lingua.js';
 import { app } from './stato.js';
-import { mappa, daIntervallo, intervallo } from './ancora.js';
+import { mappa, daIntervallo, intervallo, cursore } from './ancora.js';
 import * as lettore from './lettore.js';
 import * as bolla from './bolla.js';
 import { COLORI, segno, evidenzia, colora, soloFormula } from './segni.js';
@@ -48,10 +48,7 @@ function punto(x, y) {
   const q = T.getBoundingClientRect(), k = getComputedStyle(T), v = L.getBoundingClientRect();
   x = Math.max(q.left + parseFloat(k.paddingLeft) + 1, Math.min(q.right - parseFloat(k.paddingRight) - 1, x));
   y = Math.max(v.top + 2, Math.min(v.bottom - 2, y));
-  let nodo, posto;
-  const p = document.caretPositionFromPoint?.(x, y);
-  if (p) [nodo, posto] = [p.offsetNode, p.offset];
-  else { const r = document.caretRangeFromPoint?.(x, y); if (r) [nodo, posto] = [r.startContainer, r.startOffset]; }
+  const [nodo, posto] = cursore(x, y) ?? [];
   if (!nodo || !T.contains(nodo)) return null;
   let atomo = (nodo.nodeType === 1 ? nodo : nodo.parentElement).closest('.composta, .mate');
   atomo = atomo?.closest('.composta') ?? atomo;

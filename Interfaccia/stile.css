@@ -72,6 +72,15 @@ body.con-barra { --larghe: clamp(280px, var(--note, 372px), max(372px, 100vw - 6
 .con-margine #cima { background: var(--legno); }
 .in-casa #cima [data-comando=casa] { color: var(--verde); }
 .gruppo { display: flex; align-items: center; gap: 4px; }
+/* Finché si sceglie per il ripasso, la barra in alto è questa. */
+#cima { position: relative; }
+#scegli { position: absolute; inset: 0; z-index: 3; padding: inherit; display: flex; align-items: center; gap: 6px; background: var(--verde); color: var(--carta); font-weight: 550; }
+#scegli .che { display: flex; align-items: center; gap: 9px; min-width: 0; margin-right: auto; }
+#scegli .quanti { margin: 0 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#scegli button { height: 28px; padding: 0 12px; border-radius: 14px; white-space: nowrap; font-weight: 600; }
+#scegli button:hover { background: color-mix(in srgb, var(--carta) 16%, transparent); }
+#scegli .pieno, #scegli .pieno:hover { background: var(--carta); color: var(--verde); }
+#scegli :focus-visible { outline-color: var(--carta); }
 .gruppo:last-child { justify-content: flex-end; }
 #titolo { min-width: 0; max-width: 46vw; display: flex; gap: 10px; white-space: nowrap; font-size: 13px; }
 #t-pagina { font-weight: 600; flex: none; max-width: 24vw; overflow: hidden; text-overflow: ellipsis; }
@@ -348,6 +357,16 @@ html.scuro :is(#testo, .bozza) > figure > :is(.disegno, .vivo) { mix-blend-mode:
 mark { color: inherit; background: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding: .08em 0; border-radius: 2px; cursor: pointer; }
 .c-giallo { --segno: var(--giallo); } .c-verde { --segno: var(--lime); } .c-rosa { --segno: var(--rosa); } .c-azzurro { --segno: var(--azzurro); }
 mark:is(.c-giallo, .c-verde, .c-rosa, .c-azzurro) { background: var(--segno); }
+/* Scelti per il ripasso: puntini verdi sotto le frasi, una spunta accanto ai titoli. */
+mark.scelto { text-decoration: underline dotted 2px var(--verde); text-underline-offset: .24em; }
+.mate.scelto:not(.segnato) { background-image: radial-gradient(circle at 2px 50%, var(--verde) 1px, transparent 1.3px); background-size: 5px 3px; background-repeat: repeat-x; background-position: 0 100%; }
+#testo :is(h1, h2, h3, h4):has(.scelto) mark.scelto { text-decoration: none; }
+#testo :is(h1, h2, h3, h4):has(.scelto)::after { content: ""; display: inline-block; width: .78em; height: .78em; margin: 0 -1.12em 0 .34em; vertical-align: -.06em; background: var(--verde); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath fill-rule='evenodd' d='M10 0a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.900 7.600-5.700 6.200a1.100 1.100 0 0 1-1.600 0L5 11.100a1.100 1.100 0 0 1 1.600-1.500l1.800 1.900 4.900-5.400a1.100 1.100 0 1 1 1.600 1.500Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.scegli :is(mark, .mate).scelto { background-color: light-dark(#cfe8de, #24493f); }
+.scegli #testo { cursor: pointer; }
+.scegli :is(#sul-blocco, #sotto-blocco) { display: none; }
+::highlight(sotto-scelta) { background-color: light-dark(rgb(28 95 80 / .14), rgb(127 202 179 / .24)); }
+.sotto-scelta { box-shadow: 0 0 0 2px var(--verde); }
 mark.con-nota { text-decoration: underline 2px var(--verde); text-underline-offset: .2em; }
 mark.con-claude { text-decoration: underline 2px var(--argilla); text-underline-offset: .2em; }
 .mate.segnato, .composta:not([data-formula]) > .mate, img.segnato { box-shadow: 0 0 0 3px var(--segno, var(--argilla)); border-radius: 4px; cursor: pointer; }
@@ -490,7 +509,7 @@ mark.trovato { background: light-dark(#ffb74a, #8a5a10); }
 
 /* ── Bolla sulla selezione ────────────────────────────────── */
 
-#bolla { position: fixed; z-index: 30; background: var(--rilievo); border-radius: 12px; box-shadow: 0 0 0 1px var(--filo), var(--ombra); width: max-content; max-width: min(600px, calc(var(--largo, 100vw) - 20px)); -webkit-user-select: none; user-select: none; animation: nasce .12s ease-out; }
+#bolla { position: fixed; z-index: 30; background: var(--rilievo); border-radius: 12px; box-shadow: 0 0 0 1px var(--filo), var(--ombra); width: max-content; max-width: min(700px, calc(var(--largo, 100vw) - 20px)); -webkit-user-select: none; user-select: none; animation: nasce .12s ease-out; }
 @keyframes nasce { from { opacity: 0; transform: translateY(3px); } }
 #bolla .strumenti { display: flex; align-items: center; padding: 5px; gap: 1px; }
 .colore { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; }
@@ -500,6 +519,9 @@ mark.trovato { background: light-dark(#ffb74a, #8a5a10); }
 #bolla .stacco { width: 1px; height: 18px; background: var(--filo); margin: 0 5px; }
 #bolla .fai { height: 28px; padding: 0 9px; border-radius: 7px; display: flex; align-items: center; gap: 5px; font-weight: 500; }
 #bolla .fai:hover { background: var(--velo); }
+#bolla .fai[aria-pressed=true] { background: var(--verde-velo); }
+#bolla .fai[aria-pressed=true] svg { color: var(--verde); }
+#bolla .breve span { display: none; }
 #bolla .fai svg { width: 16px; height: 16px; color: var(--tenue); }
 #bolla .fai.claude svg { color: var(--argilla); }
 .traduzione { border-top: 1px solid var(--filo); padding: 11px 14px 10px; -webkit-user-select: text; user-select: text; }
@@ -621,6 +643,10 @@ mark.trovato { background: light-dark(#ffb74a, #8a5a10); }
 :is(li:hover > .fonte, li:hover > p > .fonte, .fonte:hover, .fonte:focus-visible) { opacity: 1; background: var(--verde-velo); color: var(--verde); }
 .foglio-ripasso.vuoto { display: grid; place-content: center; justify-items: center; text-align: center; }
 .foglio-ripasso.vuoto p { margin-bottom: 14px; }
+.comincia p { max-width: 34em; margin-inline: auto; font-size: 15px; line-height: 1.5; text-wrap: balance; }
+.comincia .due { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; }
+.tuo { display: inline-grid; place-items: center; vertical-align: -.16em; margin-left: 7px; width: 15px; height: 15px; border-radius: 50%; background: var(--verde); color: var(--carta); }
+.tuo svg { width: 10px; height: 10px; stroke-width: 2.6; }
 .pensa { display: flex; align-items: center; gap: 9px; }
 .velato .foglio-ripasso .pensa { color: var(--argilla); font-size: 16px; }
 .pensa svg { width: 18px; height: 18px; animation: gira 2.4s linear infinite; }
@@ -789,6 +815,9 @@ kbd { font: 600 12.500px var(--ui); color: var(--tenue); letter-spacing: .06em; 
 .strato .markedContent { display: contents; }
 .strato mark { position: static; color: transparent; padding: 0; }
 .strato mark:is(.con-nota, .con-claude) { background: var(--segno, light-dark(#f3c3ae, #f3c3ae)); }
+.strato mark.scelto { background: #dcefe7; }
+.scegli .strato mark.scelto { background: #bfe2d4; }
+.strato ::highlight(sotto-scelta) { background-color: rgb(28 95 80 / .18); }
 .strato ::selection { background: rgb(28 95 80 / .28); }
 
 /* ── Tablet ───────────────────────────────────────────────── */
@@ -838,6 +867,9 @@ kbd { font: 600 12.500px var(--ui); color: var(--tenue); letter-spacing: .06em; 
   #bolla { max-width: min(660px, var(--largo, 100vw) - 20px); }
   #bolla .strumenti { flex-wrap: wrap; }
   #bolla .fai { height: 42px; padding: 0 11px; font-size: 15px; }
+  #bolla .breve span { display: inline; }
+  #scegli button { height: 40px; border-radius: 20px; font-size: 15px; }
+  #scegli { font-size: 15px; }
   #bolla form { min-width: min(520px, var(--largo, 100vw) - 24px); }
   .invia { width: 38px; height: 38px; }
   .scheda, .scheda .nota { font-size: calc(15px * var(--scala-note, 1)); }
@@ -922,6 +954,11 @@ kbd { font: 600 12.500px var(--ui); color: var(--tenue); letter-spacing: .06em; 
   #ripasso .idee { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   #ripasso .idee > * { flex: none; }
   .di-che { display: none; }
+  #scegli { padding: 0 8px; gap: 2px; font-size: 13px; line-height: 1.25; }
+  #scegli .che svg, #scegli .leva { display: none; }
+  #scegli:has(.pieno) .che { display: none; }
+  #scegli .quanti { margin-right: auto; }
+  #scegli button { height: 36px; padding: 0 12px; font-size: 14px; }
   .foglio-ripasso { padding: 14px 15px 22px; font-size: 16px; }
   .foglio-ripasso .filo { font-size: 17px; }
   #impostazioni nav button { flex: none; }

@@ -19,11 +19,12 @@ import * as paper from './paper.js';
 import * as confronto from './confronto.js';
 import * as tempo from './tempo.js';
 import * as margine from './margine.js';
+import * as scegli from './scegli.js';
 import { quandoManca, pronto } from './claude.js';
 import { colDito } from './tocco.js';
 
 const T = $('#testo'), P = app.preferenze;
-window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine };
+window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine, scegli };
 const stretto = matchMedia('(max-width: 900px)');
 addEventListener('error', e => chiama('errore', { testo: `${e.message} ${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', e => chiama('errore', { testo: String(e.reason?.stack ?? e.reason) }).catch(() => {}));
@@ -57,7 +58,7 @@ export async function apri(id, indietro, avvio) {
   aspetto();
   app.segni = pagina.segni;
   fotografa(pagina);
-  if (cambiata) ripasso.chiudi();
+  if (cambiata) { ripasso.chiudi(); scegli.spegni(); }
   ripasso.segnala();
   P.ultima = id;
   if (stretto.matches && P.barra) P.barra = false;
@@ -102,6 +103,7 @@ async function apriCartella(id) {
   app.pagina = null;
   app.segni = [];
   ripasso.chiudi();
+  scegli.spegni();
   if (stretto.matches && P.barra) P.barra = false;
   P.ultima = id;
   T.replaceChildren();
@@ -119,6 +121,7 @@ async function apriCartella(id) {
 
 function vuoto() {
   cartelle.nascondi();
+  scegli.spegni();
   aspetto();
   app.pagina = null;
   app.segni = [];
@@ -252,6 +255,7 @@ const comandi = {
   aggiungiPaper: () => { if (paper.aperto()) return paper.chiudi(); libero(); paper.apri(); },
   ripasso: () => { if (ripasso.aperto()) return ripasso.chiudi(); if (!app.pagina || !app.haClaude && !app.pagina.ripasso) return; libero(); ripasso.apri(); },
   esporta: () => sulTablet || (esporta.aperto() ? esporta.chiudi() : (libero(), esporta.apri())),
+  scegliRipasso: () => { libero(); if (stretto.matches) libera(); scegli.accendi(); },
   esportaRipasso: () => { libero(); esporta.apri('ripasso'); },
   copiaSicurezza: () => esporta.esporta({ cosa: 'tutto', note: true, formato: 'leggio' }).catch(e => avvisa(e.message)),
   stampa: () => esporta.stampa(),
@@ -315,7 +319,7 @@ document.addEventListener('click', e => {
     const m = e.target.closest('[data-segno]');
     const s = m && segni.segno(m.dataset.segno);
     if (s && !segni.soloFormula(s)) {
-      if (s.nota || s.dialogo.length || P.margine) segni.mostra(s);
+      if (s.nota || s.dialogo.length || P.margine && !segni.muto(s)) segni.mostra(s);
       // Sul telefono la nota prende tutto lo schermo, e la barretta le finirebbe sopra.
       if (P.margine && innerWidth <= 560) return;
       return bolla.apriSegno(s, m);
@@ -358,6 +362,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (coperto) return coperto[1]();
     if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); return; }
+    if (scegli.acceso()) return scegli.spegni();
     $('#aspetto').hidden = true;
     margine.chiudi();
     cartelle.chiudiMenu();
@@ -366,7 +371,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey || coperto || !app.pagina) return;
   if (bolla.aperta()) {
-    const fai = { n: 'nota', t: 'traduci', s: 'spiega', c: 'chiedi', f: 'formula', m: 'modifica', d: 'disegna', Backspace: 'elimina' }[e.key];
+    const fai = { n: 'nota', t: 'traduci', s: 'spiega', c: 'chiedi', f: 'formula', m: 'modifica', d: 'disegna', r: 'ripasso', Backspace: 'elimina' }[e.key];
     if ('1234'.includes(e.key)) { e.preventDefault(); return bolla.azioni.colore(+e.key - 1); }
     if (fai && (app.haClaude || !'scd'.includes(e.key))) { e.preventDefault(); return bolla.azioni[fai](); }
   }
@@ -443,6 +448,7 @@ function indietro() {
   else if (bolla.aperta()) { bolla.chiudi(); getSelection().removeAllRanges(); }
   else if (!$('#aspetto').hidden) $('#aspetto').hidden = true;
   else if (margine.aperto()) margine.chiudi();
+  else if (scegli.acceso()) scegli.spegni();
   else if (stretto.matches && (P.barra || P.margine)) libera();
   else {
     let prima;

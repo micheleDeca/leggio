@@ -146,6 +146,8 @@ extension Prove {
 
         // Il ripasso
         _ = await js("await Leggio.apri('\(prima)'); document.querySelector('#cima [data-comando=ripasso]').click()")
+        uguale(await testo("document.querySelector('.comincia .primario')?.textContent + '|' + document.querySelector('.comincia .pillola')?.textContent"), "Prepara il ripasso|Scegli prima i punti", "prima di prepararlo si può scegliere che cosa metterci")
+        _ = await js("document.querySelector('.comincia .primario').click()")
         await aspetta("document.querySelectorAll('#ripasso .fonte').length === 2", "il ripasso ha un rimando per ogni punto")
         let chiesto = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""
         vero(chiesto.contains("[§2]") && chiesto.contains("riga che verrà tolta del tutto"), "Claude riceve tutta la pagina, a pezzi numerati")
@@ -153,6 +155,31 @@ extension Prove {
         vero((lib.ripasso(prima)?["testo"] as? String ?? "").contains("Replica"), "il ripasso è salvato")
         _ = await js("document.querySelector('#ripasso .fonte').click(); await pausa(150)")
         vero(await testo("document.querySelector('#ripasso').hidden + document.querySelector('#avviso').textContent").hasPrefix("true"), "un rimando chiude il foglio e porta al testo")
+        vero(!(lib.ripasso(prima)?["testo"] as? String ?? "!").contains("!"), "un numero che non corrisponde a nessuna scelta si toglie")
+
+        // Scegliere che cosa non deve mancare: un clic su un titolo o su una frase
+        let clicca = "const clicca = (n, dx = 6) => { const r = n.getClientRects()[0]; n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: r.left + dx, clientY: r.top + r.height / 2 })); }; const titolo = [...document.querySelectorAll('#testo > :is(h1, h2, h3)')].find(h => h.dataset.b >= 0), frase = [...document.querySelectorAll('#testo > p')].find(p => p.textContent.includes('tolta del tutto'));"
+        _ = await js("document.querySelector('#cima [data-comando=ripasso]').click(); await pausa(60); document.querySelector('#ripasso [data-comando=scegliRipasso]').click(); await pausa(60)")
+        uguale(await testo("[document.querySelector('#ripasso').hidden, document.querySelector('#scegli').hidden].join()"), "true,false", "«Scegli i punti» torna al testo e cambia la barra in alto")
+        uguale(await testo("[...document.querySelectorAll('#scegli > *')].map(n => n.textContent).join('|') + document.querySelector('#scegli').childNodes.length"), "Clicca i titoli e le frasi che non devono mancare||Fine3", "senza scelte la barra dice solo che cosa fare")
+        _ = await js("\(clicca) Leggio.lettore.vaiA(titolo, { forza: true, subito: true }); await pausa(80); clicca(titolo); clicca(frase); await pausa(60)")
+        uguale(await testo("Leggio.app.segni.filter(s => s.ripasso).map(s => s.ripasso).join()"), "titolo,frase", "un titolo e una frase si scelgono con un clic")
+        uguale(await testo("document.querySelector('#scegli .quanti').textContent + '|' + document.querySelector('#scegli .pieno').textContent + '|' + document.querySelector('#conta').textContent"), "2 scelti|Aggiungili al ripasso|", "la barra li conta, e nel margine non compaiono come note")
+        _ = await js("\(clicca) clicca(frase); await pausa(60)")
+        uguale(await testo("Leggio.app.segni.filter(s => s.ripasso).length + ' ' + document.querySelectorAll('#testo mark.scelto').length"), "1 1", "un altro clic lo toglie")
+        _ = await js("\(clicca) clicca(frase); await pausa(60); document.querySelector('#scegli .pieno').click(); await pausa(100); await finche(() => !document.querySelector('#ripasso .attende'))")
+        let obbligo = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""
+        vero(obbligo.contains("<obbligatori>\\n!1 titolo [§") && obbligo.contains("!2 frase [§") && obbligo.contains("che ancora mancano: !1, !2"), "Claude riceve le scelte numerate, e sa quali mancano")
+        let foglio = lib.ripasso(prima)?["testo"] as? String ?? ""
+        vero(foglio.contains("[§3 !1]") && foglio.contains("## Scelti da te\n- ") && foglio.contains("tolta del tutto. [§") && foglio.hasSuffix("!2]"), "quello che Claude salta lo mette Leggio, con le parole degli appunti")
+        uguale((lib.ripasso(prima)?["scelti"] as? [String])?.count, 2, "il foglio ricorda quali scelte contiene")
+        uguale(await testo("document.querySelectorAll('#ripasso .tuo').length + ' ' + document.querySelectorAll('#ripasso .stato').length"), "2 0", "nel foglio si vede che cosa hai scelto tu")
+        vero(await testo("document.querySelector('#avviso').textContent").contains("saltato un punto"), "e che Claude ne aveva saltato uno")
+        _ = await js("Leggio.ripasso.chiudi(); const p = [...document.querySelectorAll('#testo > p')].find(p => p.textContent.includes('tolta del tutto')), r = document.createRange(); r.selectNodeContents(p); getSelection().removeAllRanges(); getSelection().addRange(r); Leggio.bolla.apriSelezione(); await pausa(50)")
+        uguale(await testo("document.querySelector('#bolla .breve').getAttribute('aria-pressed')"), "true", "dalla barretta si vede che la frase è già scelta")
+        _ = await js("Leggio.bolla.azioni.ripasso(); await pausa(50); Leggio.scegli.accendi(); await Leggio.apri('casa'); await Leggio.salvaTutto()")
+        uguale(await testo("document.querySelector('#scegli').hidden"), "true", "cambiando pagina si smette di scegliere")
+        uguale(String(data: try lib.segni(prima) ?? Data(), encoding: .utf8)!.components(separatedBy: "\"ripasso\"").count - 1, 1, "le scelte si salvano con le note")
 
         // Una cartella, scegliendo che cosa metterci
         _ = await js("document.querySelector('#barra [data-comando=nuovaCartella]').click(); await pausa(60); const n = document.querySelector('#scrivi input'); n.value = 'Tesi'; document.querySelector('.da-mettere input').click(); document.querySelector('#scrivi form').requestSubmit()")

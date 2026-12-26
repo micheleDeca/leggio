@@ -262,7 +262,7 @@ struct Prove {
           exit 0;;
         esac
         case "$*" in *"foglio di ripasso"*)
-          printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Si parla di **nodi**.\\n\\n## Le copie\\n- **Replica**: ogni nodo ha una copia. [§2]\\n- **Coerenza**: costa latenza. [§3]\\n"}}}' '{"type":"result","is_error":false,"result":""}'
+          printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Si parla di **nodi**.\\n\\n## Le copie\\n- **Replica**: ogni nodo ha una copia. [§2]\\n- **Coerenza**: costa latenza. [§3 !1]\\n"}}}' '{"type":"result","is_error":false,"result":""}'
           exit 0;;
         esac
         case "$*" in *"confrontando la letteratura"*)

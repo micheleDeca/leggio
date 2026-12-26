@@ -27,6 +27,18 @@ window.scegli = testo => {
   }
   throw new Error('non c’è: ' + testo);
 };
+window.clicca = testo => {
+  const w = document.createTreeWalker(document.querySelector('#testo'), NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const i = w.currentNode.data.indexOf(testo);
+    if (i < 0) continue;
+    const r = document.createRange();
+    r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + 3);
+    const q = r.getClientRects()[0];
+    return w.currentNode.parentElement.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: q.left + 3, clientY: q.top + q.height / 2 }));
+  }
+  throw new Error('non c’è: ' + testo);
+};
 window.blocco = testo => [...document.querySelectorAll('#testo > [data-da]')].find(b => b.textContent.includes(testo));
 window.sopra = async b => { const r = b.getClientRects()[0]; for (let i = 0; i < 3; i++) { b.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: r.left + 60 + i, clientY: r.top + 8 })); await pausa(30); } await pausa(450); };
 window.cartella = async (nome, quante) => {
@@ -64,7 +76,8 @@ gruppi = {
     ],
     'scrivere': [
         (None, PREPARA),
-        ('review', "await apri('Shortest'); await pausa(400); comando('ripasso'); await pausa(400); await finche(() => document.querySelector('#ripasso .fonte') && !document.querySelector('#ripasso .attende'));"),
+        ('choose', "await apri('Shortest'); await pausa(400); comando('ripasso'); await pausa(200); comando('scegliRipasso'); await pausa(200); for (const x of ['Breadth-first', 'This property', 'Once a node']) clicca(x); await pausa(400);"),
+        ('review', "document.querySelector('#scegli .pieno').click(); await pausa(400); await finche(() => document.querySelector('#ripasso .fonte') && !document.querySelector('#ripasso .attende'));"),
         ('paragraph', "Leggio.ripasso.chiudi(); await apri('Bayes'); await pausa(400); await sopra(blocco('Less than'));"),
         ('add', f"""comando('claudeSotto'); await pausa(300);
             const c = document.querySelector('#scrivi .a-claude input, #scrivi form input'); c.value = {di('Rifai il conto con 1000 persone, in tre righe, in inglese come gli appunti', 'Redo the calculation with 1000 people, in three lines')}; c.form.requestSubmit();

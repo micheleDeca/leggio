@@ -73,7 +73,7 @@ To update, export and drag again. Highlights and notes stay attached to the text
 - **Notes.** Four highlighters, notes in the margin, and conversations with Claude about a single passage. Drag the edge of the margin to make it wider. Its **Aa** button changes the size and font of the notes.
 - **Editing.** Move the mouse over a paragraph, or tap it on a tablet: the pencil changes it, and the buttons below add something, by hand or by asking Claude. You can always go back to the original page.
 - **Drawings.** Ask for a picture, a diagram or a chart and Claude draws it below the paragraph. You see it take shape, ask for changes and keep it only if you like it. Drawings are SVG files stored with the page, and they follow it in every export.
-- **Review.** One button and Claude reads the whole page and writes a sheet with what to remember. Every point takes you to where it comes from. If the notes change, Leggio tells you.
+- **Review.** One button and Claude reads the whole page and writes a sheet with what to remember. You can first click the headings and sentences that must be in it, and Leggio checks that they are. Every point takes you to where it comes from. If the notes change, Leggio tells you.
 - **Folders.** Group courses and projects. Drag items in the sidebar, or use the `···` menu.
 - **Formulas.** Recognized even when Notion didn't convert them. Broken ones turn red and can be fixed.
 - **Translation.** Done by macOS, offline. Claude can do a more careful version.
@@ -95,7 +95,7 @@ Make a folder for your project and press **Add a paper**.
 | --- | --- |
 | `→` `←` or space | Next or previous screen |
 | `1` `2` `3` `4` | Highlight the selected text |
-| `N` `T` `S` `C` `D` `M` `F` | Note, translate, explain, ask, draw, edit, formula (on the selected text) |
+| `N` `T` `S` `C` `D` `M` `F` `R` | Note, translate, explain, ask, draw, edit, formula, must be in the review (on the selected text) |
 | ⌘D, ⇧⌘D | Set the bookmark, go to it |
 | ⌘E, ⌘N | Edit the notes, new page |
 | ⇧⌘H | Home: your folders, and the pages you are halfway through |
