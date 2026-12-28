@@ -140,7 +140,7 @@ extension Prove {
         vero(try l.salvaLettura(prima, ["segnalibro": NSNull()])["segnalibro"] == nil, "il segnalibro si toglie")
 
         let ancora: [String: Any] = ["ini": 0, "fine": 4, "testo": "Test", "prima": "", "dopo": ""]
-        try l.cambiaNote(prima, cambiate: [["id": "nota-uno", "nota": "la mia nota", "colore": "giallo", "dialogo": [] as [Any], "ancora": ancora]], tolte: [])
+        try l.cambiaNote(prima, cambiate: [["id": "nota-uno", "nota": "la mia nota", "colore": "giallo", "importante": true, "dialogo": [] as [Any], "ancora": ancora]], tolte: [])
         let figura = "disegno-00112233445566ff.svg", forme = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\"><title>Prova</title><rect width=\"9\" height=\"9\"/></svg>"
         try l.modifica(prima, testo: l.markdown(prima) + "\n![Prova](\(figura))\n", prima: l.markdown(prima), disegni: [["nome": figura, "testo": forme]])
         let intera = base.appendingPathComponent("tutto.leggio"), sole = base.appendingPathComponent("note.leggio"), tutte = l.pagine.map(\.id)
@@ -153,6 +153,7 @@ extension Prove {
         uguale(altra.markdown(prima), l.markdown(prima), "il testo è identico")
         uguale(altra.legami(prima)[figura].flatMap { try? String(contentsOf: altra.cartella(prima).appendingPathComponent("file/\($0.file ?? "")"), encoding: .utf8) }, forme, "e i disegni ci sono")
         vero((altra.letture()[prima] as? [String: Any])?["qui"] != nil, "e anche il punto di lettura")
+        uguale(try altra.note(prima).first?["importante"] as? Bool, true, "e la stella delle evidenziazioni importanti")
         let ancoraUna = try altra.importa(intera)
         vero(ancoraUna.nuove == 0 && ancoraUna.note == 0, "importarla due volte non raddoppia niente")
 
@@ -293,7 +294,7 @@ extension Prove {
         // Un disegno, dai tasti sotto il paragrafo fino alla pagina
         _ = await js("const b = [...document.querySelectorAll('#testo > p')].find(p => p.textContent.startsWith('Una malattia')); Leggio.lettore.vaiA(b, { forza: true, subito: true }); await pausa(200); const r = b.getClientRects()[0]; b.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse', clientX: r.left + 40, clientY: r.top + 8 })); await finche(() => !document.querySelector('#sotto-blocco').hidden)")
         uguale(await testo("[...document.querySelectorAll('#sotto-blocco button')].filter(b => b.offsetWidth).map(b => b.textContent.trim()).join()"), "Scrivi,Claude,Disegna", "sotto il paragrafo ci sono i tasti per aggiungere")
-        _ = await js("document.querySelector('[data-comando=disegnaSotto]').click(); await pausa(80); document.querySelector('#scrivi .idee button').click(); await finche(() => /disegno-/.test(document.querySelector('#scrivi textarea').value) && !document.querySelector('#scrivi').classList.contains('al-lavoro'))")
+        _ = await js("document.querySelector('[data-comando=disegnaSotto]').click(); await pausa(80); document.querySelector('#scrivi .idee > button').click(); await finche(() => /disegno-/.test(document.querySelector('#scrivi textarea').value) && !document.querySelector('#scrivi').classList.contains('al-lavoro'))")
         let chiesto = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""
         vero(chiesto.contains("<punto>\\nUna malattia colpisce") && chiesto.contains("Spiegalo con un’immagine"), "Claude sa qual è il paragrafo da spiegare")
         uguale(await testo("document.querySelector('#scrivi .lati > input').value"), "Due scatole", "la didascalia viene dal disegno")
@@ -311,7 +312,23 @@ extension Prove {
         _ = await js("Leggio.scrivi.modifica({ blocco: document.querySelector('#testo .disegnato') }); await pausa(80); document.querySelector('.a-claude input').value = 'Più grande'; document.querySelector('.a-claude').requestSubmit(); await finche(() => document.querySelector('#scrivi').classList.contains('al-lavoro')); await finche(() => !document.querySelector('#scrivi').classList.contains('al-lavoro'))")
         let ancora = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""
         vero(ancora.contains("<disegno file=") && ancora.contains("\"type\":\"image\""), "per cambiarlo Claude riceve il disegno e come è venuto")
-        _ = await js("Leggio.scrivi.chiudi()")
+
+        // Gli stili: lo schema di sempre, con le icone, o un'illustrazione
+        uguale(await testo("[...document.querySelectorAll('#scrivi .stili button')].map(b => b.textContent + (b.ariaPressed === 'true' ? '*' : '')).join()"), "Schema*,Con icone,Illustrazione", "si parte dallo schema, e si può scegliere altro")
+        _ = await js("[...document.querySelectorAll('#scrivi .stili button')][1].click(); await finche(() => document.querySelector('#scrivi').classList.contains('al-lavoro')); await finche(() => !document.querySelector('#scrivi').classList.contains('al-lavoro')); await Leggio.salvaTutto()")
+        let rifatto = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? "", regole = (try? String(contentsOf: finto.appendingPathComponent("argomenti"), encoding: .utf8)) ?? ""
+        vero(rifatto.contains("nello stile «Con icone»") && regole.contains("Lo stile di questo disegno è «Con icone»") && regole.contains("hard-drives"), "se il disegno c'è già, un clic lo fa rifare in quello stile")
+        vero(String(decoding: lib.stato() ?? Data(), as: UTF8.self).contains("\"disegno\" : \"icone\""), "lo stile resta per la volta dopo")
+        _ = await js("Leggio.app.preferenze.disegno = 'schema'; Leggio.scrivi.chiudi(); window.D = await import('/js/disegno.js')")
+        _ = await js("window.fatto = D.finito('<svg viewBox=\"0 0 640 300\"><title>Icone</title><g stroke=\"#000\"><use href=\"#ic-database\" x=\"100\" y=\"80\" width=\"64\" height=\"64\" color=\"#3A6EA5\" data-altro=\"1\"/></g><use href=\"#ic-server\" x=\"620\" y=\"20\" width=\"60\" height=\"60\"/><use href=\"#ic-nonesiste\" x=\"1\" y=\"1\"/><text x=\"110\" y=\"128\" font-size=\"17\">una scritta coperta</text></svg>')")
+        uguale(await testo("(fatto.codice.match(/data-icona=\"[^\"]+\"/g) ?? []).join() + /<use|data-altro/.test(fatto.codice)"), "data-icona=\"database\",data-icona=\"hard-drives\"false", "al posto dei nomi ci sono le figure, e quelle che non esistono spariscono")
+        let conIcone = await testo("fatto.codice"), guai = await testo("fatto.guai.join()")
+        vero(conIcone.contains("translate(100 80) scale(0.25)") && guai.contains("l'icona database copre la scritta"), "stanno al loro posto, e Leggio si accorge se coprono una scritta")
+        vero(Double(conIcone.firstMatch(of: #/viewBox="0 0 ([\d.]+)/#)?.1 ?? "0") ?? 0 >= 669, "un'icona che esce allarga il foglio")
+        let corto = await testo("D.contrai(fatto.codice)")
+        vero(corto.contains("href=\"#ic-database\"") && corto.contains("color=\"#3A6EA5\"") && !corto.contains("<path") && corto.count < 900, "a Claude tornano solo i nomi")
+        uguale(await testo("D.finito(D.contrai(fatto.codice)).codice === fatto.codice"), "true", "e rimettendole il disegno è identico")
+        vero(Libreria.disegnoValido(nome: "disegno-0123456789abcdef.svg", testo: conIcone), "un disegno con le icone si può salvare")
 
         // La colonna delle note
         _ = await js("Leggio.segni.margine(true); await pausa(150)")

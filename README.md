@@ -2,7 +2,7 @@
 
 **A Mac app for studying from your own notes, with Claude beside the text.**
 
-Open your Notion pages, PDFs and Word files full screen. Highlight them, ask about any sentence, get a review sheet before the exam, and compare papers for your thesis. It uses the Claude subscription you already have: no API key needed.
+Open your Notion pages, PDFs and Word files full screen. Highlight them, ask about any sentence, see a whole chapter as a map, get a review sheet before the exam, and compare papers for your thesis. It uses the Claude subscription you already have: no API key needed.
 
 ![Notes with highlights, and Claude explaining one sentence in the margin](docs/images/en/explain.jpg)
 
@@ -10,6 +10,7 @@ Open your Notion pages, PDFs and Word files full screen. Highlight them, ask abo
 
 - [Work on any sentence](#work-on-any-sentence): highlight, note, translate, explain, ask
 - [Change your notes from the conversation](#change-your-notes-from-the-conversation)
+- [See a chapter as a map](#see-a-chapter-as-a-map) and jump to any point
 - [Get a review sheet](#get-a-review-sheet) with the points you can't miss
 - [Add text and drawings](#add-text-and-drawings) to your notes with Claude
 - [Fix broken formulas](#fix-broken-formulas)
@@ -33,6 +34,14 @@ Tell Claude what to do with your notes: "put this drawing below the warning", "r
 
 You can also drag an answer or a drawing from the margin straight into the text, and choose how much of the page Claude reads: one section, a few, or all of it.
 
+## See a chapter as a map
+
+Every heading of the page on one screen. Claude reads the chapter, groups the headings into blocks, works out what belongs inside what, and sums up each one in a line. Click a heading and you are there.
+
+![The map of a chapter, from its blocks to a single heading](docs/images/en/map.jpg)
+
+The map opens where you are reading. Your notes don't change, and it works without Claude too, in the order of your notes.
+
 ## Get a review sheet
 
 Click the headings and sentences that must be in it.
@@ -45,7 +54,7 @@ Claude reads the whole page and writes the sheet. A green tick marks what you ch
 
 ## Add text and drawings
 
-Point at a paragraph to change it or add something below, by hand or with Claude: a worked example, exam questions, a diagram. You see it first, and it goes into your notes only if you accept it.
+Point at a paragraph to change it or add something below, by hand or with Claude: a worked example, exam questions, a diagram, or a richer illustration with icons. You see it first, you can go back to an earlier version, and it goes into your notes only if you accept it.
 
 ![A diagram drawn by Claude inside the notes](docs/images/en/drawing.jpg)
 

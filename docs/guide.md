@@ -6,6 +6,7 @@
 - [Reading](#reading)
 - [Working on a passage](#working-on-a-passage)
 - [Adding to your notes](#adding-to-your-notes)
+- [The chapter map](#the-chapter-map)
 - [Reviewing before an exam](#reviewing-before-an-exam)
 - [Folders and Home](#folders-and-home)
 - [Comparing papers](#comparing-papers)
@@ -53,6 +54,10 @@ Select some text and a bar appears.
 
 At the top of the margin, **All** lists every note on the page and **Take me to the text** brings you to the right spot. **This spot** shows only the note for what you are reading.
 
+If you highlight a lot, press **Hide highlights** above the list: only the passages with a note or an explanation stay there. The colors stay in the text, and the same button brings them back.
+
+To keep an important highlight in the list, give it a **star**. You find it on each highlight in the list, and in the bar on the selected text, next to the colors: there it highlights the sentence and stars it in one click.
+
 ### From the margin to your notes
 
 Ask Claude to change your notes, in your own words: "put the drawing in my notes, below the warning", "rewrite this paragraph", "move this to the end of the section". It answers with a card that says what changes and where. Nothing touches your notes until you press the green button.
@@ -70,11 +75,13 @@ You don't have to ask. Under every answer, **Put in my notes** lets you click th
 
 ### How much Claude reads
 
-When you ask about a sentence, Claude gets the sentence, your note, the conversation so far and the section the sentence is in. The **Reads** button at the bottom of the margin changes that: one or two sections before and after, the whole page, or the sections you tick. It shows how long each choice is, because more text uses more of your plan.
+When you ask about a sentence, Claude gets the sentence, your note, the conversation so far and the section the sentence is in. You can change that each time, right in the bar on the selected text: **Claude reads** this section, one or two before and after, the whole page, or the sections you tick under **Choose…**
+
+The same row is under the field where you ask Claude to add or change text, or to draw. Inside a note, the **Claude reads** button above the question field does the same. It also shows how long each choice is, because more text uses more of your plan.
 
 ![Choosing how much of the page Claude reads](images/en/context.jpg)
 
-The choice stays for your next questions. Sections ticked by hand count only for that note. If Claude needs a part it can't see, it says so and a button lets it read the whole page. In a PDF or a slide deck you choose by page or slide instead of by section. The same setting is in **Settings → Claude**.
+A choice counts for that note, and the next sentence starts from the usual setting. **Always start from this** makes your choice the usual one. If Claude needs a part it can't see, it says so and a button lets it read the whole page. In a PDF or a slide deck you choose by page or slide instead of by section. The same setting is in **Settings → Claude**.
 
 ### Make room
 
@@ -92,6 +99,10 @@ You can write by hand on the left, or tell Claude what you need in the field bel
 
 Drawings work the same way. Say what should be in the picture, then ask for changes until it is right.
 
+Every result is kept as a version. If you liked an earlier one more, go back with the arrows next to **Version 2 of 3**, then ask for something else from there or put that one in your notes. Until you quit Leggio, you find the versions again when you open the same drawing or piece of text to change it.
+
+Pick a style first: **Diagram** is the simplest, **With icons** shows people, machines and data as pictures, and **Illustration** draws a richer scene for complex topics and takes longer. If the drawing is already there, choosing another style redraws it. Leggio remembers the last style you used.
+
 ![A tree diagram drawn by Claude](images/en/draw.jpg)
 
 The drawing goes below the paragraph and follows the page in every export.
@@ -103,6 +114,20 @@ The drawing goes below the paragraph and follows the page in every export.
 Formulas that can't be displayed turn red. Click **Fix with Claude**, check the result and press **Use this one**. You can also correct the LaTeX by hand.
 
 ![A broken formula, repaired](images/en/formula.jpg)
+
+## The chapter map
+
+Press **Map** at the top, `M`, or ⌘4. You see every heading of the page on one screen, from the general to the particular, and the map opens where you are reading.
+
+![The map of a chapter, from its blocks to a single heading](images/en/map.jpg)
+
+- Rest the mouse on an entry to see what it contains, and click a heading to go to that point. **Back to the map** brings you back.
+- Type to search the headings and their summaries, or move with the arrow keys and press Return.
+- On a tablet or phone, the first tap opens an entry. Tap again, or use the button at the top, to go to the text.
+
+At first the map follows the order of your notes. Press **Organize with Claude** and Claude reads the whole page, groups the headings into blocks, works out which ones belong inside others, and sums up each one in a line. Your notes don't change: the map is saved next to them. If Claude skips a heading, Leggio puts it next to the one that comes before it.
+
+Below the map you can say what to change, or start over. If you add headings to your notes later, they appear in the map too, and **Update the map** asks Claude to place them. The map is made from headings, so PDFs don't have one.
 
 ## Reviewing before an exam
 
@@ -227,6 +252,7 @@ You can also sign in with a Console account or use an API key, but those are bil
 | --- | --- |
 | `→` `←` or space | Next or previous screen |
 | `1` `2` `3` `4` | Highlight the selected text |
+| `I` | Highlight it with a star: important |
 | `N` `T` `S` `C` `D` `M` `F` `R` | Note, translate, explain, ask, draw, edit, formula, must be in the review (on the selected text) |
 | ⌘D, ⇧⌘D | Set the bookmark, go to it |
 | ⌘E, ⌘N | Edit the notes, new page |
@@ -234,6 +260,7 @@ You can also sign in with a Console account or use an API key, but those are bil
 | ⇧⌘N, ⇧⌘P | New folder, add a paper |
 | ⌘O, ⇧⌘E | Import, export |
 | ⌘F | Search every page and slide |
-| ⌘1, ⌘2, ⌘3 | Outline, margin, review sheet |
+| ⌘1, ⌘2, ⌘3, ⌘4 | Outline, margin, review sheet, chapter map |
+| `M` | Chapter map (with no text selected) |
 | ⇧⌘T | Read from a tablet |
 | ⌘, | Settings |

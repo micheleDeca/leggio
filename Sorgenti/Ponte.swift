@@ -334,7 +334,7 @@ final class Ponte: NSObject, Ascoltatore, WKScriptMessageHandlerWithReply, WKNav
         case "pagina":
             let p = try pagina()
             return ["md": libreria.markdown(p.id), "legami": try json(libreria.legami(p.id)), "segni": try libreria.note(p.id), "mancanti": libreria.mancanti(p.id),
-                    "originale": libreria.originale(p.id) as Any? ?? NSNull(), "ripasso": libreria.ripasso(p.id) as Any? ?? NSNull()]
+                    "originale": libreria.originale(p.id) as Any? ?? NSNull(), "ripasso": libreria.ripasso(p.id) as Any? ?? NSNull(), "mappa": libreria.mappa(p.id) as Any? ?? NSNull()]
         case "salvaSegni":
             let p = try pagina()
             let note = try libreria.cambiaNote(p.id, cambiate: corpo["cambiati"] as? [[String: Any]] ?? [], tolte: corpo["tolti"] as? [String] ?? [])
@@ -345,6 +345,9 @@ final class Ponte: NSObject, Ascoltatore, WKScriptMessageHandlerWithReply, WKNav
         case "salvaRipasso":
             let p = try pagina(), suo = try libreria.salvaRipasso(p.id, corpo["ripasso"] as? [String: Any])
             avvisaTutti("ripasso", ["id": p.id, "ripasso": suo as Any? ?? NSNull()], tranne: chi)
+        case "salvaMappa":
+            let p = try pagina(), sua = try libreria.salvaMappa(p.id, corpo["mappa"] as? [String: Any])
+            avvisaTutti("mappa", ["id": p.id, "mappa": sua as Any? ?? NSNull()], tranne: chi)
         case "cartella":
             let p = try pagina()
             if !tablet { cartellaAperta = p.tipo == "cartella" ? p.id : nil }

@@ -72,6 +72,7 @@ struct Prove {
                     try await tablet()
                 }
                 if gruppo == nil || gruppo == "chat" { try await chat() }
+                if gruppo == nil || gruppo == "mappa" { try await mappa() }
                 if gruppo == nil || gruppo == "novita" {
                     try lingue()
                     try formati()
@@ -263,6 +264,10 @@ struct Prove {
           printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"$\\\\frac{1}{N-1}$"}}}' '{"type":"result","is_error":false,"result":""}'
           exit 0;;
         esac
+        case "$*" in *"mappa di un capitolo"*)
+          printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"# 🧭 Le basi | Dove finiscono i dati\\n- 1 | La chiave decide il nodo\\n-- 3 | Metà delle copie più una.\\n- 1 | doppione\\n- 77 | non esiste\\n# 2 | Se un nodo cade i dati restano\\n"}}}' '{"type":"result","is_error":false,"result":""}'
+          exit 0;;
+        esac
         case "$*" in *"foglio di ripasso"*)
           printf '%s\\n' '{"type":"stream_event","event":{"delta":{"type":"text_delta","text":"Si parla di **nodi**.\\n\\n## Le copie\\n- **Replica**: ogni nodo ha una copia. [§2]\\n- **Coerenza**: costa latenza. [§3 !1]\\n"}}}' '{"type":"result","is_error":false,"result":""}'
           exit 0;;
@@ -368,6 +373,35 @@ struct Prove {
         uguale(await js("return Leggio.app.preferenze.vista + document.querySelectorAll('.scheda').length") as? String, "una1", "chiedendo una spiegazione si vede solo quella nota")
         _ = await js("document.querySelector('[data-comando=noteTutte]').click()")
         uguale(await js("return document.querySelectorAll('.scheda').length === Leggio.app.segni.length && document.querySelectorAll('.pillola.vai').length") as? Int, 3, "in Tutte ci sono tutte, con Portami al testo")
+        // Le evidenziazioni senza niente di scritto si possono togliere dall'elenco
+        let elenco = "return [document.querySelectorAll('.scheda').length, document.querySelector('#conta').textContent, document.querySelector('#filtro').hidden ? '-' : document.querySelector('#filtro').textContent, document.querySelectorAll('mark.c-giallo').length].join(' ')"
+        uguale(await js(elenco) as? String, "3 3 Nascondi le evidenziazioni1 1", "le evidenziazioni di base ci sono, col tasto per toglierle")
+        _ = await js("document.querySelector('[data-comando=soloNote]').click(); await Leggio.salvaTutto()")
+        uguale(await js(elenco) as? String, "2 2 Mostra le evidenziazioni1 1", "un clic le toglie dall'elenco, non dal testo")
+        vero(await js("return [...document.querySelectorAll('.scheda')].every(n => { const s = Leggio.segni.segno(n.dataset.id); return s.nota || s.dialogo.length })") as? Bool == true, "restano le note e le spiegazioni")
+        vero(String(decoding: lib.stato() ?? Data(), as: UTF8.self).contains("\"soloNote\" : true"), "la scelta resta anche riaprendo Leggio")
+        _ = await js("Leggio.segni.colora(Leggio.app.segni.find(s => s.nota === 'mia nota'), 'verde')")
+        uguale(await js(elenco) as? String, "2 2 Mostra le evidenziazioni1 1", "una frase colorata che ha una nota resta in elenco")
+        _ = await js("Leggio.segni.colora(Leggio.app.segni.find(s => s.nota === 'mia nota'), 'verde'); document.querySelector('mark.c-giallo').click()")
+        uguale(await js("return document.querySelector('.scheda.sola .cita')?.textContent + ' ' + document.querySelector('#filtro').hidden") as? String, "so a single failure is never fatal true", "cliccandola nel testo si apre lo stesso")
+        _ = await js("document.querySelector('[data-comando=noteTutte]').click()")
+        uguale(await js(elenco) as? String, "2 2 Mostra le evidenziazioni1 1", "e tornando a Tutte resta nascosta")
+        _ = await js("document.querySelector('[data-comando=soloNote]').click()")
+        uguale(await js(elenco) as? String, "3 3 Nascondi le evidenziazioni1 1", "un altro clic le rimette")
+        // Con la stella un'evidenziazione resta nell'elenco
+        _ = await js("window.cartella = () => [...document.querySelectorAll('.scheda')].find(n => n.textContent.includes('so a single')); cartella().querySelector('.stella').click(); document.querySelector('[data-comando=soloNote]').click(); await Leggio.salvaTutto()")
+        uguale(await js(elenco) as? String, "3 3 - 1", "quella con la stella resta, e non c'è altro da nascondere")
+        vero(String(decoding: try lib.segni(prima) ?? Data(), as: UTF8.self).contains("importante"), "la stella è sul disco")
+        uguale(await js("return document.querySelectorAll('.scheda .stella').length") as? Int, 1, "le note non hanno la stella: ci sono sempre")
+        _ = await js("scegli('Every node keeps'); Leggio.bolla.azioni.importante(); scegli('talks about'); Leggio.bolla.azioni.colore(2)")
+        uguale(await js("const s = Leggio.app.segni.find(s => s.ancora?.testo === 'Every node keeps'); return [s?.colore, s?.importante, document.querySelectorAll('.scheda').length, document.querySelector('#filtro').textContent].join(' ')") as? String, "giallo true 4 Mostra le evidenziazioni1", "dalla barretta si evidenzia e si mette la stella insieme")
+        _ = await js("cartella().querySelector('.stella').click()")
+        uguale(await js("return !cartella() && document.querySelector('#avviso').textContent.includes('Annulla') && document.querySelector('#filtro').textContent") as? String, "Mostra le evidenziazioni2", "senza stella si nasconde con le altre")
+        _ = await js("document.querySelector('#avviso button').click()")
+        uguale(await js("return !!cartella()") as? Bool, true, "e Annulla la rimette")
+        uguale(await js("const s = Leggio.app.segni.find(s => s.ancora?.testo === 'Every node keeps'), n = Leggio.segni.evidenzia({ ini: s.ancora.ini, fine: s.ancora.fine + 7 }, 'giallo'); return [n.ancora.testo.length > 20, n.importante, Leggio.app.segni.includes(s)].join(' ')") as? String, "true true false", "allungandola con la penna la stella resta")
+        _ = await js("for (const s of [...Leggio.app.segni]) if (s.ancora?.testo.startsWith('Every node') || s.ancora?.testo === 'talks about') Leggio.segni.elimina(s); cartella().querySelector('.stella').click(); document.querySelector('[data-comando=soloNote]').click()")
+        uguale(await js(elenco) as? String, "3 3 Nascondi le evidenziazioni1 1", "tutto torna com'era")
         _ = await js("[...document.querySelectorAll('.scheda')].find(n => n.textContent.includes('mia nota')).querySelector('.tocca').click(); const c = document.querySelector('#chiedi textarea'); c.value = 'e quindi?'; document.querySelector('#chiedi').requestSubmit()")
         await aspetta("Leggio.app.segni.find(s => s.nota === 'mia nota')?.dialogo.length === 2", "dal campo in fondo si chiede a Claude su quella nota")
         let seguito = (try? String(contentsOf: finto.appendingPathComponent("domanda"), encoding: .utf8)) ?? ""

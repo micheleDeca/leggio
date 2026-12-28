@@ -14,6 +14,7 @@ import * as impostazioni from './impostazioni.js';
 import * as scrivi from './scrivi.js';
 import * as esporta from './esporta.js';
 import * as ripasso from './ripasso.js';
+import * as mappa from './mappa.js';
 import * as cartelle from './cartelle.js';
 import * as paper from './paper.js';
 import * as confronto from './confronto.js';
@@ -26,7 +27,7 @@ import { quandoManca, pronto } from './claude.js';
 import { colDito } from './tocco.js';
 
 const T = $('#testo'), P = app.preferenze;
-window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, cartelle, paper, confronto, margine, scegli, metti, contesto };
+window.Leggio = { ricevi, salvaTutto, app, apri, lettore, segni, bolla, slide, cerca, lente, collega, posizione, impostazioni, scrivi, esporta, ripasso, mappa, cartelle, paper, confronto, margine, scegli, metti, contesto };
 const stretto = matchMedia('(max-width: 900px)');
 addEventListener('error', e => chiama('errore', { testo: `${e.message} ${e.filename}:${e.lineno}` }).catch(() => {}));
 addEventListener('unhandledrejection', e => chiama('errore', { testo: String(e.reason?.stack ?? e.reason) }).catch(() => {}));
@@ -36,7 +37,7 @@ addEventListener('unhandledrejection', e => chiama('errore', { testo: String(e.r
 const passate = [];   // le pagine aperte prima di questa, per il tasto Indietro di Android
 
 /** I pannelli che coprono tutto: ce n'è aperto uno alla volta. */
-const pannelli = [[cerca.aperta, cerca.chiudi], [collega.aperto, collega.chiudi], [impostazioni.aperte, impostazioni.chiudi], [esporta.aperto, esporta.chiudi], [ripasso.aperto, ripasso.chiudi], [paper.aperto, paper.chiudi], [scrivi.aperto, scrivi.lascia], [lente.aperta, lente.chiudi]];
+const pannelli = [[cerca.aperta, cerca.chiudi], [collega.aperto, collega.chiudi], [impostazioni.aperte, impostazioni.chiudi], [esporta.aperto, esporta.chiudi], [ripasso.aperto, ripasso.chiudi], [mappa.aperto, mappa.chiudi], [paper.aperto, paper.chiudi], [scrivi.aperto, scrivi.lascia], [lente.aperta, lente.chiudi]];
 
 let aperture = 0;
 export async function apri(id, indietro, avvio) {
@@ -62,8 +63,9 @@ export async function apri(id, indietro, avvio) {
   fotografa(pagina);
   metti.spegni();
   contesto.chiudi();
-  if (cambiata) { ripasso.chiudi(); scegli.spegni(); }
+  if (cambiata) { ripasso.chiudi(); mappa.chiudi(); scegli.spegni(); }
   ripasso.segnala();
+  mappa.segnala();
   P.ultima = id;
   if (stretto.matches && P.barra) P.barra = false;
   aspetto();
@@ -107,6 +109,7 @@ async function apriCartella(id) {
   app.pagina = null;
   app.segni = [];
   ripasso.chiudi();
+  mappa.chiudi();
   scegli.spegni();
   metti.spegni();
   if (stretto.matches && P.barra) P.barra = false;
@@ -120,6 +123,7 @@ async function apriCartella(id) {
   lettore.disponi({ da: null });
   segni.schede();
   ripasso.segnala();
+  mappa.segnala();
   barra();
   await aperta;
 }
@@ -139,6 +143,7 @@ function vuoto() {
   lettore.disponi({ da: null });
   segni.schede();
   ripasso.segnala();
+  mappa.segnala();
   barra();
 }
 
@@ -260,6 +265,7 @@ const comandi = {
   nuovaCartella: () => { libero(); cartelle.nuova(); },
   aggiungiPaper: () => { if (paper.aperto()) return paper.chiudi(); libero(); paper.apri(); },
   ripasso: () => { if (ripasso.aperto()) return ripasso.chiudi(); if (!app.pagina || !app.haClaude && !app.pagina.ripasso) return; libero(); ripasso.apri(); },
+  mappa: () => { if (mappa.aperto()) return mappa.chiudi(); if (!app.pagina) return; libero(); mappa.apri(); },
   esporta: () => sulTablet || (esporta.aperto() ? esporta.chiudi() : (libero(), esporta.apri())),
   scegliRipasso: () => { libero(); if (stretto.matches) libera(); metti.spegni(); scegli.accendi(); },
   contesto: () => contesto.apri(),
@@ -269,6 +275,7 @@ const comandi = {
   esempio: () => chiama('esempio'),
   noteTutte: () => segni.vista('tutte'),
   notaUna: () => segni.vista('una'),
+  soloNote: () => segni.soloNote(),
   notaPagina() { if (app.pagina) segni.mostra(segni.nuovo({ nota: '', ...(app.pagina.tipo === 'pdf' ? { pagina: slide.inVista() } : {}) }), true); },
 };
 for (const c of ['auto', '1', '2', '3']) comandi[`colonne-${c}`] = () => { P.colonne = c; cambiaVista(); };
@@ -340,6 +347,7 @@ document.addEventListener('click', e => {
 });
 
 const apriRipasso = async id => { if (app.pagina?.id !== id) await apri(id); if (app.pagina?.id === id) { libero(); ripasso.apri(); } };
+mappa.collega(async (id, da) => { if (app.pagina?.id !== id) await apri(id); if (app.pagina?.id === id) { libero(); mappa.apri(da); } });
 ripasso.collega(apriRipasso, () => { barra(); cartelle.disegna(); });
 cartelle.collega(novita, id => apri(id), togli);
 paper.collega(r => { app.fonti = r.fonti; novita(r.indice); }, id => apri(id));
@@ -381,11 +389,12 @@ document.addEventListener('keydown', e => {
   }
   if (e.target.closest('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey || coperto || !app.pagina) return;
   if (bolla.aperta()) {
-    const fai = { n: 'nota', t: 'traduci', s: 'spiega', c: 'chiedi', f: 'formula', m: 'modifica', d: 'disegna', r: 'ripasso', Backspace: 'elimina' }[e.key];
+    const fai = { n: 'nota', t: 'traduci', s: 'spiega', c: 'chiedi', f: 'formula', m: 'modifica', d: 'disegna', r: 'ripasso', i: 'importante', Backspace: 'elimina' }[e.key];
     if ('1234'.includes(e.key)) { e.preventDefault(); return bolla.azioni.colore(+e.key - 1); }
     if (fai && (app.haClaude || !'scd'.includes(e.key))) { e.preventDefault(); return bolla.azioni[fai](); }
   }
   if (e.target.closest('button') && (e.key === ' ' || e.key === 'Enter')) return;
+  if (e.key === 'm') { e.preventDefault(); return comandi.mappa(); }
   const muovi = { ArrowRight: () => lettore.sfoglia(1), PageDown: () => lettore.sfoglia(1), ' ': () => lettore.sfoglia(e.shiftKey ? -1 : 1), ArrowLeft: () => lettore.sfoglia(-1), PageUp: () => lettore.sfoglia(-1),
     ArrowDown: () => lettore.sfoglia(1, true), ArrowUp: () => lettore.sfoglia(-1, true), Home: () => lettore.estremo(false), End: () => lettore.estremo(true) }[e.key];
   if (muovi && !(e.shiftKey && e.key.startsWith('Arrow'))) { e.preventDefault(); muovi(); }

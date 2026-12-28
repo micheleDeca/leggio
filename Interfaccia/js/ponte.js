@@ -4,15 +4,22 @@ import * as rete from './rete.js';
 const finestra = window.webkit?.messageHandlers?.leggio;
 export const sulTablet = !finestra;
 
+/**
+ * Una copia in cui ogni elenco è solo di chi lo contiene. Per il Mac tutti gli elenchi vuoti sono lo stesso oggetto, e WebKit li consegna così:
+ * senza questa copia, quello che si aggiunge al dialogo di una nota comparirebbe in tutte quelle che l'avevano vuoto.
+ */
+const separati = v => Array.isArray(v) ? v.map(separati)
+  : Object.prototype.toString.call(v) === '[object Object]' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, separati(x)])) : v;
+
 export const chiama = (azione, dati = {}) => sulTablet ? rete.chiama(azione, dati)
-  : finestra.postMessage({ azione, ...dati }).catch(e => { throw new Error(e?.message ?? String(e)); });
+  : finestra.postMessage({ azione, ...dati }).then(separati, e => { throw new Error(e?.message ?? String(e)); });
 
 /** Un identificativo a caso. crypto.randomUUID non c'è quando la pagina arriva in http. */
 export function idNuovo() { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); }
 
 const ascoltatori = {};
 export const quando = (evento, fai) => { ascoltatori[evento] = fai; };
-export const ricevi = (evento, dati) => ascoltatori[evento]?.(dati);
+export const ricevi = (evento, dati) => ascoltatori[evento]?.(separati(dati));
 
 export const $ = s => document.querySelector(s);
 

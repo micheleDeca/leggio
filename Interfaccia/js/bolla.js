@@ -5,9 +5,9 @@ import { app, inPagine } from './stato.js';
 import { daIntervallo, leggibile, mappa } from './ancora.js';
 import { formula } from './testo.js';
 import { bloccoDi } from './lettore.js';
-import { COLORI, nuovo, colora, elimina, mostra, chiediSu, invio, scegli, giaScelto, doveSta } from './segni.js';
+import { COLORI, nuovo, colora, stella, soloColore, elimina, mostra, chiediSu, invio, scegli, giaScelto, doveSta } from './segni.js';
 import { traduciMeglio, pronto } from './claude.js';
-import { contestoDi } from './contesto.js';
+import * as contesto from './contesto.js';
 import { modifica } from './scrivi.js';
 import * as slide from './slide.js';
 import * as lente from './lente.js';
@@ -80,6 +80,7 @@ export function apriSelezione(seCambia) {
   if (seCambia === true && ora?.ancora?.ini === s.ancora.ini && ora.ancora.fine === s.ancora.fine) return;
   ferma?.();
   ferma = null;
+  contesto.scorda({ id: PROVA });
   ora = s;
   disegna();
 }
@@ -93,13 +94,28 @@ export function apriSegno(segno, nodo) {
   disegna();
 }
 
-const prendi = dati => ora.segno ? Object.assign(ora.segno, {}) : nuovo({ ancora: ora.ancora, pagina: ora.pagina, ...dati });
+/** Finché non diventa una nota, la selezione tiene da parte quanto si è scelto di far leggere. */
+const PROVA = 'selezione', sua = () => ora.segno ?? { id: PROVA, ancora: ora.ancora, pagina: ora.pagina };
+function prendi(dati) {
+  if (ora.segno) return ora.segno;
+  const s = nuovo({ ancora: ora.ancora, pagina: ora.pagina, ...dati });
+  contesto.passa(s, sua());
+  return s;
+}
 
 export const azioni = {
   colore(n) {
     if (ora.segno) colora(ora.segno, COLORI[n]);
     else nuovo({ ancora: ora.ancora, pagina: ora.pagina, colore: COLORI[n] });
     finisci();
+  },
+  /** La stella: evidenzia, se non lo è già, e tiene il punto fra le cose importanti. */
+  importante() {
+    const { segno: s, ancora, pagina } = ora;
+    if (s && !soloColore(s)) return;   // le note in elenco ci sono sempre
+    s ? stella(s) : nuovo({ ancora, pagina, importante: true });
+    finisci();
+    if (!s || s.importante) avvisa(t('Importante: resta in elenco anche quando nascondi le altre'));
   },
   nota() {
     const s = prendi({ nota: '' });
@@ -109,10 +125,10 @@ export const azioni = {
   },
   spiega() {
     if (!ora.segno?.dialogo.length && !pronto()) return finisci();
-    const s = prendi({});
+    const s = prendi({}), ancora = ora.cambiata;
     finisci();
-    // Già spiegato: si riapre la spiegazione invece di chiederla di nuovo.
-    s.dialogo.length ? mostra(s) : chiediSu(s);
+    // Già spiegato: si riapre la spiegazione, a meno che adesso si voglia far leggere altro.
+    s.dialogo.length && !ancora ? mostra(s) : chiediSu(s);
   },
   chiedi() {
     if (!pronto()) return finisci();
@@ -132,13 +148,13 @@ export const azioni = {
   formula() { const f = ora.formula; if (!f) return; finisci(); lente.aggiusta(f); },
   traduci,
   /** Cambia gli appunti, non la nota. */
-  modifica() { const { blocco, segno } = ora; chiudi(); modifica(segno ? { blocco } : {}); },
+  modifica() { const { blocco, segno } = ora, misura = contesto.scelta(sua()); chiudi(); modifica({ ...(segno ? { blocco } : {}), misura }); },
   /** Un disegno che spiega proprio questo passaggio, da mettere sotto. */
   disegna() {
     if (app.pagina.tipo === 'pdf' || !pronto()) return finisci();
-    const { blocco, segno, testo } = ora;
+    const { blocco, segno, testo } = ora, misura = contesto.scelta(sua());
     chiudi();
-    modifica({ ...(segno ? { blocco } : {}), sotto: true, disegno: true, punto: testo });
+    modifica({ ...(segno ? { blocco } : {}), sotto: true, disegno: true, punto: testo, misura });
   },
   /** Quello che è selezionato non deve mancare nel ripasso. */
   ripasso() {
@@ -164,6 +180,7 @@ function disegna() {
   const fai = (nome, ic, azione, tasto, classe = '') => el('button', { class: `fai ${classe}`, title: `${nome} (${tasto})`, onclick: azione }, icona(ic), nome);
   B.replaceChildren(el('div.strumenti', {},
     COLORI.map((c, i) => el('button', { class: `colore c-${c}`, title: `${t('Evidenzia in {0}', t(c))} (${i + 1})`, 'aria-label': t('Evidenzia in {0}', t(c)), 'aria-pressed': String(s?.colore === c), onclick: () => azioni.colore(i) })),
+    (!s || soloColore(s)) && el('button.fai.stella', { title: `${t('Importante: resta in elenco anche quando nascondi le altre')} (I)`, 'aria-label': t('Importante'), 'aria-pressed': String(!!s?.importante), onclick: azioni.importante }, icona('stella')),
     el('span.stacco'),
     fai(t('Nota'), 'nota', azioni.nota, 'N'),
     ora.testo && fai(t('Traduci'), 'traduci', azioni.traduci, 'T'),
@@ -173,7 +190,8 @@ function disegna() {
     app.haClaude && app.pagina.tipo !== 'pdf' && fai(t('Disegna'), 'disegna', azioni.disegna, 'D', 'claude'),
     app.pagina.tipo !== 'pdf' && fai(t('Modifica'), 'modifica', azioni.modifica, 'M'),
     perRipasso() && el('button.fai.breve', { title: `${t('Non deve mancare nel ripasso')} (R)`, 'aria-label': t('Non deve mancare nel ripasso'), 'aria-pressed': String(giaScelto(qui()).length > 0), onclick: azioni.ripasso }, icona('ripasso'), el('span', {}, t('Ripasso'))),
-    s && el('button.fai', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: azioni.elimina }, icona('cestino'))));
+    s && el('button.fai', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: azioni.elimina }, icona('cestino'))),
+  app.haClaude ? contesto.riga(sua(), () => ora.blocco, scelta => { if (scelta) ora.cambiata = true; colloca(); }) ?? '' : '');
   B.hidden = false;
   posto = [L.scrollLeft, L.scrollTop];
   colloca();
@@ -182,7 +200,7 @@ function disegna() {
 // Quando si apre la tastiera lo spazio si accorcia.
 addEventListener('resize', () => { if (ora) colloca(); });
 
-/** Sotto la fine della selezione, o sopra l'inizio se in basso non c'è posto. */
+/** Sotto la fine della selezione, o sopra l'inizio se in basso non c'è posto. Se non c'è da nessuna parte, dove copre meno. */
 function colloca() {
   // Sul tablet in verticale le note stanno sopra il testo: resta lo spazio accanto.
   const largo = app.preferenze.margine && innerWidth <= 900 && innerWidth > 560 ? innerWidth - $('#margine').offsetWidth : innerWidth;
@@ -190,8 +208,8 @@ function colloca() {
   const { rett, alto } = ora, w = B.offsetWidth, h = B.offsetHeight;
   // Col dito ci vuole posto per le maniglie della selezione.
   const aria = dito && !ora.segno ? 32 : 9;
-  const sotto = rett.bottom + aria + h < innerHeight - 12;
-  const base = sotto ? rett : alto ?? rett;
+  const cima = alto ?? rett, sotto = rett.bottom + aria + h < innerHeight - 12 || cima.top - h - aria < 10 && innerHeight - rett.bottom > cima.top;
+  const base = sotto ? rett : cima;
   B.style.left = `${Math.max(10, Math.min(largo - w - 10, base.left + base.width / 2 - w / 2))}px`;
   B.style.top = `${Math.min(innerHeight - h - 10, sotto ? rett.bottom + aria : Math.max(10, base.top - h - aria))}px`;
 }
@@ -234,7 +252,7 @@ async function traduci() {
     corpo.classList.add('attende');
     fonte.textContent = 'Claude';
     meglio.remove();
-    ferma = traduciMeglio(testo, app.pagina.tipo === 'pdf' ? '' : contestoDi(questa.blocco), t => { risultato += t; scrivi(risultato); }, e => { ferma = null; if (e) { fonte.textContent = e; } });
+    ferma = traduciMeglio(testo, app.pagina.tipo === 'pdf' ? '' : contesto.contestoDi(questa.blocco, contesto.scelta(sua())), t => { risultato += t; scrivi(risultato); }, e => { ferma = null; if (e) { fonte.textContent = e; } });
   };
   const meglio = el('button.pillola', { title: t('Traduce tenendo conto della sezione: più lenta, più precisa'), onclick: conClaude }, icona('claude'), t('Più precisa'));
   const bottoni = [app.haClaude && meglio,

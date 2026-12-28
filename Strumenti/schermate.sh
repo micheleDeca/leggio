@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 LINGUA="${1:-en}"; shift || true
-GRUPPI=("$@"); [ ${#GRUPPI[@]} -gt 0 ] || GRUPPI=(inizio appunti margine scrivere tablet paper)
+GRUPPI=("$@"); [ ${#GRUPPI[@]} -gt 0 ] || GRUPPI=(inizio appunti margine scrivere mappa tablet paper)
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 mkdir -p "docs/images/$LINGUA" "$T/copioni" "$T/png" "$T/salvati"
 xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos26.0" -lxml2 Sorgenti/{Lingua,Convertitore,Fusione,Portachiavi,Esporta,Fonti,Libreria,Claude,Traduttore,Ponte,Server,Finestra}.swift Strumenti/foto.swift -o "$T/foto" 2>"$T/errori" || { cat "$T/errori"; exit 1; }
@@ -13,7 +13,7 @@ for g in "${GRUPPI[@]}"; do
     mkdir -p "$T/$g"
     # Gli appunti sono in inglese: si traducono in italiano.
     echo "{\"lingua\":\"$LINGUA\",\"traduciIn\":\"it\"}" > "$T/$g/impostazioni.json"
-    FILE=(Strumenti/esempi/*.md); [ "$g" != inizio ] || FILE=()
+    case $g in inizio) FILE=();; mappa) FILE=(Strumenti/esempi/mappa/*.md);; *) FILE=(Strumenti/esempi/*.md);; esac
     LEGGIO_PORTACHIAVI=leggio-schermate LEGGIO_SALVA="$T/salvati" "$T/foto" "$T/$g" Interfaccia "$T/copioni/$g.json" "$T/png" ${FILE[@]+"${FILE[@]}"} > "$T/$g.txt" 2>&1 &
 done
 wait

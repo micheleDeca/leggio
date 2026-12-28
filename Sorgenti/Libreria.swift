@@ -49,6 +49,7 @@ struct ErroreLeggio: LocalizedError {
 ///     Pagine/<id>/           pagina.md, legami.json, file/ e, se il testo è stato cambiato qui, originale.md
 ///     Segni/<id>.json        evidenziazioni, note e spiegazioni
 ///     Ripassi/<id>.json      i punti chiave della pagina, preparati da Claude
+///     Mappe/<id>.json        in che ordine stanno i titoli della pagina nella mappa, e il riassunto di ognuno
 ///     fonti.json             autori, anno, DOI… dei paper
 ///     Confronti/<id>.json    di ogni cartella: la tabella che confronta i paper, e la sintesi
 ///
@@ -60,7 +61,7 @@ final class Libreria {
 
     init(base: URL) throws {
         self.base = base
-        for cartella in ["Pagine", "Segni", "Ripassi", "Confronti"] {
+        for cartella in ["Pagine", "Segni", "Ripassi", "Mappe", "Confronti"] {
             try fm.createDirectory(at: base.appendingPathComponent(cartella), withIntermediateDirectories: true)
         }
         let indice = base.appendingPathComponent("indice.json")
@@ -185,6 +186,43 @@ final class Libreria {
         guard let testo = r["testo"] as? String, !testo.isEmpty, testo.utf8.count <= 400_000 else { return nil }
         return ["testo": testo, "fonti": r["fonti"] as? [String: String] ?? [:], "impronta": r["impronta"] as? String ?? "", "fatto": r["fatto"] as? String ?? "",
                 "scelti": Array((r["scelti"] as? [String] ?? []).prefix(500))]
+    }
+
+    // MARK: Mappa
+
+    private func fileMappa(_ id: String) -> URL { base.appendingPathComponent("Mappe/\(id).json") }
+
+    /// Come Claude ha messo in ordine i titoli della pagina, se l'ha fatto.
+    func mappa(_ id: String) -> [String: Any]? {
+        (try? Data(contentsOf: fileMappa(id))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+    }
+
+    /// Salva la mappa, oppure la toglie se non ce n'è una. Restituisce quello che è rimasto.
+    @discardableResult
+    func salvaMappa(_ id: String, _ nuova: [String: Any]?) throws -> [String: Any]? {
+        guard let nuova else { try? fm.removeItem(at: fileMappa(id)); return nil }
+        var resto = 3000
+        let rami = Self.vociPulite(nuova["rami"], &resto)
+        guard !rami.isEmpty else { throw ErroreLeggio(T("Questa mappa è vuota.")) }
+        let m: [String: Any] = ["rami": rami, "fatto": nuova["fatto"] as? String ?? ""]
+        try salva(m, in: "Mappe/\(id).json")
+        return m
+    }
+
+    /// Una voce è {chiave} se è un titolo degli appunti, {titolo, emo} se è un blocco; in più ha `breve`, il riassunto, e quello che ci sta `dentro`.
+    private static func vociPulite(_ voci: Any?, _ resto: inout Int, _ giu: Int = 0) -> [[String: Any]] {
+        guard giu < 8, let voci = voci as? [[String: Any]] else { return [] }
+        var pulite: [[String: Any]] = []
+        for v in voci where resto > 0 {
+            var p: [String: Any] = ["breve": String((v["breve"] as? String ?? "").prefix(300))]
+            if let c = v["chiave"] as? String, !c.isEmpty { p["chiave"] = String(c.prefix(800)) }
+            else if let t = v["titolo"] as? String, !t.isEmpty { p["titolo"] = String(t.prefix(200)); p["emo"] = String((v["emo"] as? String ?? "").prefix(4)) }
+            else { continue }
+            resto -= 1
+            p["dentro"] = vociPulite(v["dentro"], &resto, giu + 1)
+            pulite.append(p)
+        }
+        return pulite
     }
 
     // MARK: Cartelle
@@ -420,7 +458,7 @@ final class Libreria {
             for p in pagine where p.genitore.map(via.contains) == true { via.insert(p.id) }
         }
         try nelCestino(pagina(id)?.titolo ?? id, via.flatMap { p in
-            [(cartella(p), p), (base.appendingPathComponent("Segni/\(p).json"), "\(p)-segni.json"), (fileRipasso(p), "\(p)-ripasso.json")]
+            [(cartella(p), p), (base.appendingPathComponent("Segni/\(p).json"), "\(p)-segni.json"), (fileRipasso(p), "\(p)-ripasso.json"), (fileMappa(p), "\(p)-mappa.json")]
         })
         try? salva(letture().filter { !via.contains($0.key) }, in: "letture.json")
         for p in fonti().keys where via.contains(p) { try? salvaFonte(p, nil) }
@@ -667,7 +705,7 @@ final class Libreria {
 
     func esportaCopia(_ id: [String], soloNote: Bool, in cartella: URL) throws {
         let scelte = pagine.filter { id.contains($0.id) }
-        for c in ["Pagine", "Segni", "Ripassi", "Confronti"] { try fm.createDirectory(at: cartella.appendingPathComponent(c), withIntermediateDirectories: true) }
+        for c in ["Pagine", "Segni", "Ripassi", "Mappe", "Confronti"] { try fm.createDirectory(at: cartella.appendingPathComponent(c), withIntermediateDirectories: true) }
         for p in scelte {
             if p.tipo == "cartella" {
                 let tabella = "Confronti/\(p.id).json"
@@ -676,6 +714,7 @@ final class Libreria {
             }
             if !soloNote { try fm.copyItem(at: self.cartella(p.id), to: cartella.appendingPathComponent("Pagine/\(p.id)")) }
             if !soloNote, ripasso(p.id) != nil { try fm.copyItem(at: fileRipasso(p.id), to: cartella.appendingPathComponent("Ripassi/\(p.id).json")) }
+            if !soloNote, mappa(p.id) != nil { try fm.copyItem(at: fileMappa(p.id), to: cartella.appendingPathComponent("Mappe/\(p.id).json")) }
             if let s = try segni(p.id) { try s.write(to: cartella.appendingPathComponent("Segni/\(p.id).json")) }
         }
         if !soloNote { try Self.scrittore.encode(fonti().filter { id.contains($0.key) }).write(to: cartella.appendingPathComponent("fonti.json")) }
@@ -714,6 +753,7 @@ final class Libreria {
             }
             esito.apri = esito.apri ?? id
             if ripasso(id) == nil, let d = try? Data(contentsOf: radice.appendingPathComponent("Ripassi/\(p.id).json")), let r = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { _ = try? salvaRipasso(id, r) }
+            if mappa(id) == nil, let d = try? Data(contentsOf: radice.appendingPathComponent("Mappe/\(p.id).json")), let m = try? JSONSerialization.jsonObject(with: d) as? [String: Any] { _ = try? salvaMappa(id, m) }
             guard let d = try? Data(contentsOf: radice.appendingPathComponent("Segni/\(p.id).json")), let note = try? JSONSerialization.jsonObject(with: d) as? [[String: Any]] else { continue }
             let presenti = Set(try self.note(id).compactMap { $0["id"] as? String })
             let nuove = note.compactMap(Self.notaPulita).filter { !presenti.contains($0["id"] as! String) }
@@ -765,6 +805,7 @@ final class Libreria {
         if let v = n["formula"] as? String { p["formula"] = v }
         if let v = n["grande"] as? Bool { p["grande"] = v }
         if let v = n["ripasso"] as? String, ["titolo", "frase"].contains(v) { p["ripasso"] = v }
+        if n["importante"] as? Bool == true { p["importante"] = true }
         return p
     }
 

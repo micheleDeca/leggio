@@ -133,7 +133,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemVa
             js("Cerca negli appunti…", "cerca", "f"),
         ])
         sezione("Vista", [
-            js("Barra laterale", "barra", "1"), js("Note e spiegazioni", "margine", "2"), js("Ripasso", "ripasso", "3"), .separator(),
+            js("Barra laterale", "barra", "1"), js("Note e spiegazioni", "margine", "2"), js("Ripasso", "ripasso", "3"), js("Mappa del capitolo", "mappa", "4"), .separator(),
             js("Scorri in una colonna", "colonne-1"), js("Due colonne", "colonne-2"), js("Tre colonne", "colonne-3"),
             js("Colonne automatiche", "colonne-auto"), .separator(),
             js("Testo più grande", "piu", "+"), js("Testo più piccolo", "meno", "-"), js("Dimensione normale", "normale", "0"), .separator(),

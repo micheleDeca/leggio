@@ -56,8 +56,13 @@ const solita = s => !s?.ancora && (!suPdf() || inPagine(app.pagina)) ? 'tutto' :
 export const misura = s => scelte.get(chiave(s)) ?? solita(s);
 /** Per questa nota, da adesso, Claude legge tutta la pagina. */
 export const leggiTutto = s => scelte.set(s.id, 'tutto');
-/** La domanda che si stava scrivendo è diventata una nota: tiene quello che si era scelto. */
-export function passa(s) { const k = chiave(null); if (scelte.has(k)) { scelte.set(s.id, scelte.get(k)); scelte.delete(k); } }
+/** Quello che si è scelto apposta per una nota, se si è scelto. */
+export const scelta = s => scelte.get(chiave(s));
+export const scorda = s => scelte.delete(chiave(s));
+/** Da dove parte una domanda nuova: da `m`, o dalla misura solita. */
+export const parti = (s, m) => m === undefined ? scorda(s) : scelte.set(chiave(s), m);
+/** La domanda che si stava scrivendo, o la selezione `da`, è diventata una nota: tiene quello che si era scelto. */
+export function passa(s, da = null) { const k = chiave(da); if (scelte.has(k)) { scelte.set(s.id, scelte.get(k)); scelte.delete(k); } }
 
 /** Le pagine di un PDF da mandare: [prima, ultima]. */
 export function pagine(n, quante, m) {
@@ -118,11 +123,8 @@ export function raccogli(blocco, m = 'sezione', { massimo = m === 'sezione' ? SE
   };
 }
 
-/** Il contesto per tradurre, scrivere e disegnare: poche righe. Con `scelto` vale quello che si è scelto per le spiegazioni, se è di più. */
-export const contestoDi = (blocco, scelto) => {
-  const m = scelto && app.preferenze.contesto || 'sezione';
-  return raccogli(blocco, m, { numeri: false, ...(m === 'sezione' ? { massimo: 3000 } : {}) }).testo;
-};
+/** Il contesto per tradurre e per aggiustare una formula: poche righe, se non si è scelto di più. */
+export const contestoDi = (blocco, m = 'sezione') => raccogli(blocco, m, { numeri: false, ...(m === 'sezione' ? { massimo: 3000 } : {}) }).testo;
 
 // ── Il riquadro ─────────────────────────────────────────────
 
@@ -143,7 +145,7 @@ export function segnala(s, bloccoDi) {
   tasto.hidden = !app.pagina;
   if (!app.pagina) return chiudi();
   const testo = breve(misura(nota));
-  tasto.lastElementChild.textContent = t('Legge: {0}', testo);
+  tasto.querySelector('span').textContent = t('Claude legge: {0}', testo);
   tasto.setAttribute('aria-label', t('Claude legge {0}. Cambia', testo));
   if (aperto()) disegna();
 }
@@ -161,11 +163,47 @@ export function apri() {
   Q.style.left = `${Math.max(10, Math.min(q.left, m.right - Q.offsetWidth - 12, innerWidth - Q.offsetWidth - 10))}px`;
 }
 
-function metti(m) {
-  // Per una frase la scelta vale anche per le prossime; le sezioni scelte a mano solo per questa nota.
-  if (typeof m === 'string' && nota?.ancora) { app.preferenze[preferita()] = m; scelte.delete(chiave(nota)); salvaPreferenze(); }
-  else scelte.set(chiave(nota), m);
+// Una scelta vale per la nota su cui si fa: la volta dopo si riparte dalla misura solita.
+function metti(m, s = nota) {
+  scelte.set(chiave(s), m);
   segnala(nota, qui);
+}
+/** Da adesso si parte sempre da qui. */
+function sempre(m) {
+  app.preferenze[preferita()] = m;
+  scelte.delete(chiave(nota));
+  salvaPreferenze();
+  segnala(nota, qui);
+}
+
+/** Le sezioni della pagina, da spuntare una per una. */
+const elenco = (tutte, mia, dentro, scegli) => el('div.elenco-sezioni', {}, tutte.map(s => el('label', { class: s.n === mia ? 'qui' : '' }, el('input', { type: 'checkbox', checked: dentro.has(s.n), onchange: e => {
+  const nuove = new Set(dentro);
+  e.target.checked ? nuove.add(s.n) : nuove.delete(s.n);
+  // Almeno una deve restare.
+  nuove.size ? scegli(nuove) : e.target.checked = true;
+} }), el('span', {}, s.titolo), s.n === mia && el('small', {}, t('sei qui')))));
+
+/** La riga nella barretta sulla selezione e nel pannello per scrivere: si sceglie mentre si chiede. `cambiata` dopo ogni scelta, o se cambia altezza. */
+export function riga(s, blocco, cambiata) {
+  const d = el('div.quanto'), quante = suPdf() ? 0 : new Set(blocchi().map(b => b.dataset.sez)).size;
+  const brevi = !suPdf() ? [['sezione', t('Questa sezione')], quante > 1 && ['una', t('1 prima e dopo')], quante > 2 && ['due', t('2 prima e dopo')], quante > 1 && ['tutto', t('Tutta la pagina')]].filter(Boolean)
+    : [['sezione', inPagine(app.pagina) ? t('Questa pagina') : t('Questa slide')], ['una', t('1 prima e dopo')], ['due', t('2 prima e dopo')], ['tutto', inPagine(app.pagina) ? t('Tutto il PDF') : t('Tutte le slide')]];
+  if (brevi.length < 2) return null;
+  const lunghi = Object.fromEntries(nomi());
+  let aperta = false;
+  const scegli = m => { metti(m, s); aperta = m instanceof Set; rifai(); cambiata(true); };
+  function rifai() {
+    const m = misura(s), aMano = m instanceof Set, scorso = d.querySelector('.elenco-sezioni')?.scrollTop;
+    d.replaceChildren(...[el('div.misure', { role: 'group', 'aria-label': t('Che cosa legge Claude') }, el('span', {}, t('Claude legge')),
+      brevi.map(([v, n]) => el('button', { type: 'button', title: lunghi[v], 'aria-pressed': String(m === v), onclick: () => scegli(v) }, n)),
+      quante > 2 && el('button', { type: 'button', title: t('Scegli tu le sezioni'), 'aria-pressed': String(aMano), 'aria-expanded': String(aperta), onclick: () => { aperta = !aperta; rifai(); cambiata(false); } }, aMano ? breve(m) : t('Scegli…'))),
+    aperta && (() => { const tutte = sezioni(), mia = +(blocco()?.dataset.sez ?? 0); return elenco(tutte, mia, incluse(tutte, mia, m), scegli); })()].filter(Boolean));
+    const E = d.querySelector('.elenco-sezioni');
+    if (E) requestAnimationFrame(() => { if (scorso) E.scrollTop = scorso; else { const q = E.querySelector('.qui'); if (q) E.scrollTop = q.offsetTop - E.offsetTop - 40; } });
+  }
+  rifai();
+  return d;
 }
 
 const parole = n => { const p = n / 6.2, k = p < 100 ? 10 : p < 1000 ? 50 : 100; return t('circa {0} parole', Math.max(k, Math.round(p / k) * k).toLocaleString(lingua)); };
@@ -174,19 +212,18 @@ function disegna() {
   const m = misura(nota), voce = (valore, scritta, quanto) => el('button.voce-contesto', { role: 'radio', 'aria-checked': String(m === valore), onclick: () => metti(valore) }, el('i.pallino'), el('span', {}, scritta), quanto && el('small', {}, quanto));
   const vecchio = Q.querySelector('.elenco-sezioni')?.scrollTop ?? 0;
   const capo = el('strong', {}, t('Che cosa legge Claude'));
-  if (suPdf()) return Q.replaceChildren(capo, el('div', { role: 'radiogroup', 'aria-label': t('Che cosa legge Claude') }, nomi().map(([v, n]) => voce(v, n))));
+  // Le domande su tutta la pagina non hanno una misura solita da cambiare.
+  const vale = nota?.ancora && el('p.vale', {}, t('Vale per questa nota.'), typeof m === 'string' && m !== solita(nota) && el('button.lega', { type: 'button', onclick: () => sempre(m) }, t('Parti sempre da qui')));
+  if (suPdf()) return Q.replaceChildren(...[capo, el('div', { role: 'radiogroup', 'aria-label': t('Che cosa legge Claude') }, nomi().map(([v, n]) => voce(v, n))), vale].filter(Boolean));
   const tutte = sezioni(), mia = +(qui()?.dataset.sez ?? 0), dentro = incluse(tutte, mia, m);
   const lungo = quale => tutte.filter(s => quale.has(s.n)).reduce((x, s) => x + s.lunga, 0);
   const misure = nomi().filter(([v]) => tutte.length > 1 || v === 'sezione' || v === 'tutto');
   Q.replaceChildren(...[capo,
     el('div', { role: 'radiogroup', 'aria-label': t('Che cosa legge Claude') }, misure.map(([v, n]) => voce(v, n, parole(Math.min(v === 'sezione' ? SEZIONE : MASSIMO, lungo(incluse(tutte, mia, v))))))),
     tutte.length > 1 && el('p.o-scegli', {}, t('Oppure scegli tu le sezioni:')),
-    tutte.length > 1 && el('div.elenco-sezioni', {}, tutte.map(s => el('label', { class: s.n === mia ? 'qui' : '' }, el('input', { type: 'checkbox', checked: dentro.has(s.n), onchange: e => {
-      const nuove = new Set(dentro);
-      e.target.checked ? nuove.add(s.n) : nuove.delete(s.n);
-      nuove.size ? metti(nuove) : disegna();
-    } }), el('span', {}, s.titolo), s.n === mia && el('small', {}, t('sei qui'))))),
+    tutte.length > 1 && elenco(tutte, mia, dentro, m => metti(m)),
     m instanceof Set && el('p', {}, parole(lungo(m))),
+    vale,
     el('p', {}, t('Con più testo Claude ci mette un po’ di più e consuma di più il tuo piano.'))].filter(Boolean));
   const E = Q.querySelector('.elenco-sezioni');
   if (E) vecchio ? E.scrollTop = vecchio : E.querySelector('.qui')?.scrollIntoView({ block: 'center' });

@@ -107,6 +107,10 @@ gruppi = {
         ('drawing', "[...document.querySelectorAll('#scrivi .primario')].at(-1).click(); await finche(() => document.querySelector('#testo .disegnato img')?.naturalWidth); await pausa(1500); document.querySelector('#avviso').hidden = true; await vai('Less than', 30);", FINESTRA, '1000x720'),
         ('formula', "const f = document.querySelector('#testo .mate.rotta, #testo .rotta, #testo .mate[data-errore]') ?? [...document.querySelectorAll('#testo *')].find(x => /rott|guast|errore/.test(x.className)); Leggio.lettore.vaiA(f, { subito: true }); await pausa(300); f.click(); await pausa(800); await finche(() => !document.querySelector('#lente').classList.contains('al-lavoro')); await pausa(500);", FINESTRA, '1000x560'),
     ],
+    'mappa': [
+        (None, AIUTI + "tema('chiaro'); barra(false); await apri('Operating'); await pausa(500); comando('mappa'); await pausa(300); document.querySelector('#capitolo .azioni .primario').click(); await pausa(500); await finche(() => !document.querySelector('#capitolo .avanza')); Leggio.mappa.chiudi();"),
+        ('map', "const x = Leggio.mappa.titoli().find(x => x.nome === 'Deadlock'); Leggio.lettore.vaiA(x.nodo, { subito: true, forza: true }); await pausa(500); Leggio.mappa.apri(x.chiave); await pausa(900); document.querySelector('#avviso').hidden = true;", FINESTRA, '1160x760'),
+    ],
     'tablet': [
         (None, PREPARA + "await apri('Shortest'); await pausa(500);" + COLORI + """
             scegli('The first time it reaches a node, it has found the shortest way there.'); Leggio.bolla.azioni.spiega(); await pausa(500); await finche(() => !Leggio.segni.occupato()); await pausa(1000);"""),

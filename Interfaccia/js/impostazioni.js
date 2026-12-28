@@ -180,7 +180,7 @@ function claude() {
       el('p.nota-sezione', {}, t('A Claude arrivano solo il passaggio scelto e questa parte degli appunti, quando glielo chiedi. Può proporre di cambiarli, ma decidi sempre tu con un tasto. Non può aprire file né toccare altro sul Mac.'))]),
   ].flat();
 }
-const rigaContesto = () => riga(t('Con una frase legge anche'), menu(MISURE(), P.contesto ?? 'sezione', v => { P.contesto = v; salvaPreferenze(); schede(); }, t('Con una frase legge anche')), t('Si cambia anche dal tasto «Legge», in fondo alle note.'));
+const rigaContesto = () => riga(t('Con una frase legge anche'), menu(MISURE(), P.contesto ?? 'sezione', v => { P.contesto = v; salvaPreferenze(); schede(); }, t('Con una frase legge anche')), t('Si parte da qui. Ogni volta puoi cambiarlo nella barretta sul testo selezionato, o in fondo alle note.'));
 const rigaRisposte = () => riga(t('Risponde in'), menu([['app', t('Lingua dell’app ({0})', nomeLingua(lingua))], ...['it', 'en', 'fr', 'de', 'es', 'pt'].map(c => [c, maiuscola(nomeLingua(c))])], I.risposte, v => cambia({ risposte: v }), t('Risponde in')));
 
 /** L'accesso è uno solo per tutto il Mac: prima di uscire lo si dice. */

@@ -1,7 +1,7 @@
 // Evidenziazioni, note e spiegazioni: nel testo, nel margine e, se si vuole, inserite fra un paragrafo e l'altro.
 //
 // Un segno è {id, ancora, pagina, colore, nota, dialogo, nelTesto, creato} e, se lì c'è una formula aggiustata, {formula, grande}.
-// `ripasso` è 'titolo' o 'frase' se quel punto non deve mancare nel ripasso.
+// `ripasso` è 'titolo' o 'frase' se quel punto non deve mancare nel ripasso; `importante` è la stella di un'evidenziazione.
 // `ancora` è null per le note e le domande sull'intera pagina; `pagina` è il numero della slide nei PDF;
 // `nota` è null finché non se ne scrive una; `dialogo` è l'elenco [{ruolo: 'tu' | 'claude', testo}]. Una risposta che propone
 // di cambiare gli appunti ha anche `posti` e `fatte` (vedi proposte.js).
@@ -15,6 +15,7 @@ import { manda, domanda, pronto } from './claude.js';
 import { modifica } from './scrivi.js';
 import { testoDi, haProposte, postiCitati, spezza } from './proposte.js';
 import { risposta, viva } from './metti.js';
+import { haDisegni, STILI } from './disegno.js';
 import * as contesto from './contesto.js';
 import { notaInMarkdown } from './esporta.js';
 import * as slide from './slide.js';
@@ -24,7 +25,8 @@ export const COLORI = ['giallo', 'verde', 'rosa', 'azzurro'];
 const SPIEGA = t('Spiegami questo punto.');
 /** La domanda sottintesa, che nel margine non si ripete: può essere stata fatta con l'app in un'altra lingua. */
 export const eSpiega = testo => [SPIEGA, 'Spiegami questo punto.', 'Explain this point to me.'].includes(testo);
-const SEGUITI = [[t('Più semplice'), t('Spiegamelo in modo più semplice, con un’analogia.')], [t('Un esempio'), t('Fammi un esempio concreto, svolto passo per passo.')], [t('Un disegno'), t('Spiegamelo con un disegno.')],
+const DISEGNO = t('Un disegno');
+const SEGUITI = [[t('Più semplice'), t('Spiegamelo in modo più semplice, con un’analogia.')], [t('Un esempio'), t('Fammi un esempio concreto, svolto passo per passo.')], [DISEGNO, t('Spiegamelo con un disegno.')],
   [t('Domanda d’esame'), t('Fammi una domanda che potrebbe uscire all’esame su questo punto, poi la risposta che daresti tu.')]];
 
 const inCorso = new Map();   // id del segno → {testo, errore, ferma}
@@ -42,6 +44,10 @@ const inutile = s => spoglio(s) && !s.formula && !s.ripasso;
 /** Una formula aggiustata o un punto scelto per il ripasso, senza note: si vede solo nel testo, non nel margine. */
 export const muto = s => !!(s.formula || s.ripasso) && spoglio(s) && !inCorso.has(s.id);
 export const soloFormula = s => muto(s) && !s.ripasso;
+/** Un pezzo colorato e basta, senza niente di scritto. */
+export const soloColore = s => !!s.colore && s.nota === null && !s.dialogo.length && !inCorso.has(s.id);
+/** Tante evidenziazioni insieme coprirebbero le note vere: dall'elenco si possono togliere, tranne quelle con la stella. */
+const minore = s => soloColore(s) && !s.importante;
 
 // ── Nel testo ───────────────────────────────────────────────
 
@@ -155,13 +161,14 @@ export function nuovo(dati, impagina) {
   if (uguale) {
     if (dati.colore) uguale.colore = dati.colore;
     if (dati.ripasso) uguale.ripasso = dati.ripasso;
+    if (dati.importante) { uguale.importante = true; uguale.colore ??= COLORI[0]; }
     if (dati.formula) Object.assign(uguale, { formula: dati.formula, grande: dati.grande });
     if (dati.nota) uguale.nota = uguale.nota ? `${uguale.nota}\n\n${dati.nota}` : dati.nota;
     else if (dati.nota === '') uguale.nota ??= '';
     cambiato(uguale, impagina || uguale.nelTesto);
     return uguale;
   }
-  const s = { id: idNuovo(), ancora: null, colore: null, nota: null, dialogo: [], nelTesto: false, creato: new Date().toISOString(), ...dati };
+  const s = { id: idNuovo(), ancora: null, colore: dati.importante ? COLORI[0] : null, nota: null, dialogo: [], nelTesto: false, creato: new Date().toISOString(), ...dati };
   app.segni.push(s);
   cambiato(s, impagina);
   return s;
@@ -172,22 +179,34 @@ export function evidenzia({ ini, fine, pagina }, colore) {
   const radice = radiceDi({ pagina });
   if (!radice) return;
   const { testo } = mappa(radice);
+  let importante = false;
   for (const s of [...app.segni]) {
     const p = s.pagina === pagina && s.colore && !s.formula && !s.ripasso && s.nota === null && !s.dialogo.length && !inCorso.has(s.id) && posti.get(s.id);
     if (!p) continue;
     const tocca = p.ini < fine && p.fine > ini || testo.slice(p.fine, ini) === ' ' || testo.slice(fine, p.ini) === ' ';
     if (!(s.colore === colore ? tocca : p.ini >= ini && p.fine <= fine)) continue;
     if (s.colore === colore) { ini = Math.min(ini, p.ini); fine = Math.max(fine, p.fine); }
+    importante ||= !!s.importante;
     app.segni.splice(app.segni.indexOf(s), 1);
     cancella(s.id);
   }
-  return nuovo({ ancora: daPosti(radice, ini, fine), pagina, colore });
+  return nuovo({ ancora: daPosti(radice, ini, fine), pagina, colore, ...(importante ? { importante } : {}) });
 }
 
 export function colora(s, colore) {
   s.colore = s.colore === colore ? null : colore;
+  if (!s.colore) delete s.importante;
   if (inutile(s)) return elimina(s);
   cambiato(s, s.nelTesto);
+}
+
+/** Mette la stella a un'evidenziazione, o la toglie: con la stella resta nell'elenco anche quando le altre sono nascoste. */
+export function stella(s) {
+  const pagina = app.pagina, P = app.preferenze;
+  if (s.importante) delete s.importante; else s.importante = true;
+  cambiato(s);
+  // Toglierla dall'elenco che si ha davanti la farebbe sparire sotto le dita: si può tornare indietro.
+  if (P.margine && P.vista === 'tutte' && P.soloNote && minore(s)) avvisa(t('Nascosta con le altre evidenziazioni'), { nome: t('Annulla'), fai: () => { if (app.pagina === pagina && app.segni.includes(s) && !s.importante) stella(s); } });
 }
 
 export function elimina(s) {
@@ -197,11 +216,12 @@ export function elimina(s) {
   inCorso.delete(s.id);
   if (s.formula) {
     // Se ne vanno nota e colore; la formula aggiustata resta.
-    const { colore, nota, dialogo, nelTesto, ripasso } = s;
+    const { colore, nota, dialogo, nelTesto, ripasso, importante } = s;
     Object.assign(s, { colore: null, nota: null, dialogo: [], nelTesto: false });
     delete s.ripasso;
+    delete s.importante;
     cambiato(s, nelTesto);
-    if (nota || dialogo.length) avvisa(t('Nota eliminata'), { nome: t('Annulla'), fai: () => { if (app.pagina === pagina) { Object.assign(s, { colore, nota, dialogo, nelTesto, ...(ripasso ? { ripasso } : {}) }); cambiato(s, nelTesto); } } });
+    if (nota || dialogo.length) avvisa(t('Nota eliminata'), { nome: t('Annulla'), fai: () => { if (app.pagina === pagina) { Object.assign(s, { colore, nota, dialogo, nelTesto, ...(ripasso ? { ripasso } : {}), ...(importante ? { importante } : {}) }); cambiato(s, nelTesto); } } });
     return;
   }
   app.segni.splice(i, 1);
@@ -376,11 +396,13 @@ const persa = s => !!s.ancora && posti.get(s.id) === null;
 
 export function schede() {
   const P = app.preferenze, mostrati = app.segni.filter(s => !muto(s) || s.ripasso && persa(s)).sort((a, b) => chiave(a) - chiave(b));
-  lista = [...mostrati.filter(s => !persa(s)), ...mostrati.filter(persa)];
-  $('#conta').textContent = lista.length || '';
+  const sola = P.vista === 'una', colorati = mostrati.filter(minore).length, contano = mostrati.filter(s => !P.soloNote || !minore(s));
+  // Un'evidenziazione aperta apposta, con un clic nel testo, si vede anche quando le altre sono nascoste.
+  const elenco = mostrati.filter(s => contano.includes(s) || sola && s.id === attivo);
+  lista = [...elenco.filter(s => !persa(s)), ...elenco.filter(persa)];
+  $('#conta').textContent = contano.length || '';
   suScelte();
   if (!P.margine) return;
-  const sola = P.vista === 'una';
   // Eliminata quella aperta, si passa a quella che ne prende il posto.
   if (!lista.some(s => s.id === attivo)) attivo = (!sola ? null : attivo ? lista[Math.min(posto, lista.length - 1)] : vicina())?.id ?? null;
   const questa = sola ? segno(attivo) : null, C = $('#schede');
@@ -390,7 +412,13 @@ export function schede() {
   const campo = scrive() && document.activeElement, cursore = campo && { id: campo.closest('.scheda')?.dataset.id, a: campo.selectionStart, b: campo.selectionEnd };
   const cosa = questa?.id ?? P.vista, scorso = C.dataset.cosa === cosa ? C.scrollTop : 0;
   C.dataset.cosa = cosa;
-  const vuoto = () => el('div.spiega-vuoto', {}, el('strong', {}, t('Qui restano le tue note')),
+  // Il tasto sta fuori dall'elenco: si trova anche dopo aver fatto scorrere le note.
+  const filtro = $('#filtro'), [nome, quanti] = filtro.querySelectorAll('span, b');
+  filtro.hidden = !colorati || sola && !!lista.length;
+  filtro.firstElementChild.classList.toggle('nascoste', !!P.soloNote);
+  nome.textContent = P.soloNote ? t('Mostra le evidenziazioni') : t('Nascondi le evidenziazioni');
+  quanti.textContent = colorati;
+  const vuoto = () => colorati ? el('div.spiega-vuoto', {}, t('In questa pagina ci sono solo evidenziazioni, senza note.')) : el('div.spiega-vuoto', {}, el('strong', {}, t('Qui restano le tue note')),
     t('Seleziona un pezzo di testo: puoi evidenziarlo, tradurlo, annotarlo o fartelo spiegare da Claude. Tutto rimane legato a quel punto, anche quando reimporti la pagina da Notion.'));
   if (!lista.length) C.replaceChildren(vuoto());
   else if (questa) C.replaceChildren(giro(), scheda(questa));
@@ -433,6 +461,17 @@ export function vista(quale) {
   }
   schede();
   if (quale === 'tutte') $('#schede').querySelector('.attiva')?.scrollIntoView({ block: 'nearest' });
+}
+
+/** Toglie dall'elenco le evidenziazioni senza stella, o ce le rimette. Nel testo restano. Quello che si stava guardando non si sposta. */
+export function soloNote() {
+  const P = app.preferenze, C = $('#schede'), cima = C.getBoundingClientRect().top;
+  const prima = [...C.querySelectorAll('.scheda')].map(n => [n.dataset.id, n.getBoundingClientRect()]).find(([id, q]) => q.bottom > cima && !minore(segno(id)));
+  P.soloNote = !P.soloNote;
+  salvaPreferenze();
+  schede();
+  const n = prima && C.querySelector(`[data-id="${prima[0]}"]`);
+  if (n) C.scrollTop += n.getBoundingClientRect().top - prima[1].top;
 }
 
 function apriSola(s) {
@@ -536,6 +575,8 @@ function citazione(s) {
       : el('span', {}, el('i', {}, (s.pagina ? `${foglio(s.pagina)}: ` : '') + s.ancora.testo.replaceAll('\uFFFC', '…'))));
 }
 
+const tastoStella = s => soloColore(s) && el('button.icona.stella', { title: s.importante ? t('Importante: resta in elenco anche quando nascondi le altre') : t('Segna come importante'), 'aria-label': t('Importante'), 'aria-pressed': String(!!s.importante), onclick: () => stella(s) }, icona('stella'));
+
 /** Nella vista con tutte le note: di che punto si parla, come comincia, e dove andare. */
 function riassunto(s) {
   const prima = s.dialogo.find(d => d.ruolo === 'claude'), detto = prima && (spezza(prima.testo).find(p => !p.tipo)?.testo ?? testoDi(prima)), vivo = inCorso.get(s.id);
@@ -545,8 +586,11 @@ function riassunto(s) {
       citazione(s), s.nota?.trim() && inizio(s.nota, 'nota'), detto && inizio(detto, 'claude'),
       vivo && (vivo.errore ? el('p.guasto', {}, vivo.errore) : el('p.attesa', {}, icona('claude'), t('Claude sta scrivendo')))),
     el('div.azioni', {}, vaiAlTesto(s), el('button.pillola', { onclick: () => apriSola(s) }, t('Apri')),
-      el('span.spinta', {}, el('button.icona', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: () => elimina(s) }, icona('cestino')))));
+      el('span.spinta', {}, tastoStella(s), el('button.icona', { title: t('Elimina'), 'aria-label': t('Elimina'), onclick: () => elimina(s) }, icona('cestino')))));
 }
+
+/** Se ha appena disegnato, al posto di «Un disegno» ci sono gli altri modi di disegnare la stessa cosa. */
+const seguiti = s => haDisegni(s.dialogo.at(-1)?.testo ?? '') ? SEGUITI.flatMap(x => x[0] === DISEGNO ? STILI.filter(([v]) => v !== (app.preferenze.disegno ?? 'schema')).map(([v, nome]) => [nome, t('Rifai il disegno nello stile «{0}».', nome)]) : [x]) : SEGUITI;
 
 /** Una nota sola, per intero. Le domande si scrivono nel campo in fondo. */
 function scheda(s) {
@@ -559,7 +603,7 @@ function scheda(s) {
   else {
     if (app.haClaude) {
       if (vivo?.errore) azioni.append(el('button.pillola', { onclick: () => { const d = s.dialogo.at(-1).testo; inCorso.delete(s.id); chiediSu(s, d); } }, t('Riprova')));
-      else if (parla) for (const [nome, d] of SEGUITI) azioni.append(el('button.pillola', { onclick: () => chiediSu(s, d) }, nome));
+      else if (parla) for (const [nome, d] of seguiti(s)) azioni.append(el('button.pillola', { onclick: () => chiediSu(s, d) }, nome));
       else azioni.append(el('button.pillola', { onclick: () => chiediSu(s) }, icona('claude'), t('Spiega')));
     }
     if (s.nota === null) azioni.append(el('button.pillola', { onclick: () => { s.nota = ''; mostra(s, true); } }, icona('nota'), t('Nota')));
@@ -567,8 +611,9 @@ function scheda(s) {
     if (s.ancora && (s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: s.nelTesto ? t('Togli dal testo') : t('Mostra la spiegazione nel testo'), 'aria-pressed': s.nelTesto,
       onclick: () => { s.nelTesto = !s.nelTesto; cambiato(s, true); const n = nodi(s.id)[0]; if (n) vaiA(n); } }, icona('cita')));
     if ((s.nota || parla) && app.pagina.tipo !== 'pdf') fine.append(el('button.icona', { title: t('Correggi, poi metti negli appunti'), 'aria-label': t('Correggi, poi metti negli appunti'),
-      onclick: () => modifica({ blocco: nodi(s.id)[0] && bloccoDi([...nodi(s.id)].at(-1)), sotto: true, testo: (d => d ? testoDi(d) : s.nota)(s.dialogo.findLast(d => d.ruolo === 'claude')) }) }, icona('modifica')));
+      onclick: () => modifica({ blocco: nodi(s.id)[0] && bloccoDi([...nodi(s.id)].at(-1)), sotto: true, testo: (d => d ? testoDi(d) : s.nota)(s.dialogo.findLast(d => d.ruolo === 'claude')), misura: contesto.scelta(s) }) }, icona('modifica')));
     if (s.nota || parla) fine.append(el('button.icona', { title: t('Copia'), onclick: () => { chiama('copia', { testo: inMarkdown(s) }); avvisa(t('Copiato')); } }, icona('copia')));
+    if (soloColore(s)) fine.append(tastoStella(s));
     fine.append(el('button.icona', { title: t('Elimina'), onclick: () => elimina(s) }, icona('cestino')));
     azioni.append(fine);
   }

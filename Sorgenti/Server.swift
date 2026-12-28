@@ -37,7 +37,7 @@ final class Tablet: Ascoltatore {
 final class Server {
     nonisolated static let portaSolita: UInt16 = 8347
     /// Quello che un tablet può chiedere. Importare, esportare, togliere pagine, collegare Claude e tutto ciò che riguarda i file del Mac resta al Mac.
-    private static let permesse: Set = ["avvio", "pagina", "testi", "salvaSegni", "salvaStato", "salvaLettura", "salvaRipasso", "salvaConfronto", "cartella", "fuoriCartella", "nuovaCartella", "sposta", "rinomina",
+    private static let permesse: Set = ["avvio", "pagina", "testi", "salvaSegni", "salvaStato", "salvaLettura", "salvaRipasso", "salvaMappa", "salvaConfronto", "cartella", "fuoriCartella", "nuovaCartella", "sposta", "rinomina",
                                          "cercaPaper", "aggiungiPaper", "trovaDati", "testoPDF", "salvaImpostazioni", "modifica", "nuovaPagina", "traduci",
                                          "lingueTraduzione", "claudeStato", "chiedi", "ferma", "errore"]
 

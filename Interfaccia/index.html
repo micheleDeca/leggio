@@ -54,12 +54,14 @@
     <symbol id="i-cartella" viewBox="0 0 20 20"><path d="M2.500 15V5.500a1.500 1.500 0 0 1 1.500-1.500h3.600l2 2.200H16a1.500 1.500 0 0 1 1.500 1.500V15a1.500 1.500 0 0 1-1.500 1.500H4A1.500 1.500 0 0 1 2.500 15Z"/></symbol>
     <symbol id="i-altro" viewBox="0 0 20 20"><path d="M4.500 10h.01M10 10h.01M15.500 10h.01" stroke-width="2.600"/></symbol>
     <symbol id="i-cita" viewBox="0 0 20 20"><path d="M8.500 6C5.500 6.500 4 8.500 4 11.500V14h4.500v-4H5.500M16.500 6c-3 .5-4.500 2.500-4.500 5.500V14h4.500v-4h-3"/></symbol>
+    <symbol id="i-mappa" viewBox="0 0 20 20"><rect x="2" y="7.800" width="5" height="4.400" rx="1.400"/><rect x="13" y="2.800" width="5" height="3.800" rx="1.300"/><rect x="13" y="8.100" width="5" height="3.800" rx="1.300"/><rect x="13" y="13.400" width="5" height="3.800" rx="1.300"/><path d="M7 10h6M7 10c4 0 2-5.300 6-5.300M7 10c4 0 2 5.300 6 5.300"/></symbol>
     <symbol id="i-ripasso" viewBox="0 0 20 20"><path d="M9 5h8M9 10h8M9 15h8M2.800 5l1.300 1.300L6.500 3.700M2.800 10l1.300 1.300 2.400-2.600M2.800 15l1.300 1.300 2.400-2.600"/></symbol>
     <symbol id="i-esporta" viewBox="0 0 20 20"><path d="M10 12V3M6.500 6 10 2.800 13.500 6M4 10.500V16h12v-5.500"/></symbol>
     <symbol id="i-casa" viewBox="0 0 20 20"><path d="M2.800 9.200 10 3l7.200 6.200M4.800 7.800V16.500h10.400V7.800M8.200 16.500v-4.700h3.600v4.700"/></symbol>
     <symbol id="i-libreria" viewBox="0 0 20 20"><path d="M3.500 4h3v12h-3zM8 4h3v12H8zM12.500 4.800l2.900-.8 2.600 11.200-2.900.8z"/></symbol>
     <symbol id="i-info" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 9.200V14M10 6.300v.2"/></symbol>
     <symbol id="i-fatto" viewBox="0 0 20 20"><path d="m4.500 10.500 3.500 3.500 7.500-8"/></symbol>
+    <symbol id="i-stella" viewBox="0 0 20 20"><path d="m10 3.200 2.100 4.300 4.700.7-3.400 3.300.8 4.700-4.200-2.200-4.200 2.200.8-4.700-3.400-3.300 4.700-.7z"/></symbol>
     <symbol id="i-pdf" viewBox="0 0 20 20"><rect x="2.500" y="4.500" width="15" height="11" rx="1.500"/><path d="M5.500 8h6M5.500 11h4"/></symbol>
   </defs>
 </svg>
@@ -81,6 +83,7 @@
       </div>
       <button class="icona testo" data-comando="aspetto" title="Aspetto del testo" aria-label="Aspetto del testo" aria-expanded="false">Aa</button>
       <button class="icona" data-comando="segnalibro" title="Segnalibro qui (⌘D)" aria-label="Segnalibro" aria-pressed="false"><svg><use href="#i-segnalibro"/></svg></button>
+      <button class="icona ripasso" data-comando="mappa" title="La mappa di questo capitolo (⌘4)"><svg><use href="#i-mappa"/></svg><span>Mappa</span></button>
       <button class="icona ripasso" data-comando="ripasso" title="I punti chiave di questa pagina (⌘3)"><svg><use href="#i-ripasso"/></svg><span>Ripasso</span></button>
       <button class="icona" data-comando="cerca" title="Cerca negli appunti (⌘F)" aria-label="Cerca"><svg><use href="#i-cerca"/></svg></button>
       <button class="icona" data-comando="schermo" title="Schermo intero (⌃⌘F)" aria-label="Schermo intero"><svg><use href="#i-schermo"/></svg></button>
@@ -117,9 +120,10 @@
       <button data-comando="noteTutte" title="Tutte le note di questa pagina">Tutte</button>
       <button data-comando="notaUna" title="Solo la nota del punto che stai leggendo">Questo punto</button>
     </div><button class="icona testo" data-comando="aspettoNote" title="Grandezza e carattere delle note" aria-label="Grandezza e carattere delle note" aria-expanded="false">Aa</button></div>
+    <div id="filtro" hidden><button class="pillola" data-comando="soloNote"><i></i><span></span><b></b></button></div>
     <div id="schede"></div>
     <form id="chiedi">
-      <button type="button" class="legge" data-comando="contesto" title="Quanta parte degli appunti legge Claude" aria-expanded="false"><svg><use href="#i-libreria"/></svg><span></span></button>
+      <button type="button" class="legge" data-comando="contesto" title="Quanta parte degli appunti legge Claude" aria-expanded="false"><svg><use href="#i-libreria"/></svg><span></span><svg class="freccia"><use href="#i-avanti"/></svg></button>
       <textarea rows="1" placeholder="Chiedi a Claude su questa pagina" aria-label="Domanda per Claude"></textarea>
       <div class="riga">
         <button type="button" class="tenue" data-comando="notaPagina"><svg><use href="#i-nota"/></svg>Scrivi una nota</button>
@@ -159,6 +163,7 @@
 <div id="impostazioni" class="velato" hidden></div>
 <div id="esporta" class="velato" hidden></div>
 <div id="ripasso" class="velato" hidden></div>
+<div id="capitolo" class="velato" hidden></div>
 <div id="paper" class="velato" hidden></div>
 <div id="menu-voce" class="riquadro" hidden></div>
 <div id="scrivi" class="velato" hidden></div>
